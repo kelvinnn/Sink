@@ -187,3 +187,20 @@ export const settings = sqliteTable('settings', {
   updatedAt: integer('updated_at').notNull(), // unix milliseconds
   updatedBy: text('updated_by'),
 })
+
+// Fork: personal API keys (for MCP clients and scripts). Only a SHA-256 hash is stored.
+export const apiKeys = sqliteTable('api_keys', {
+  id: text().primaryKey(),
+  ownerEmail: text('owner_email').notNull(),
+  name: text().notNull(),
+  prefix: text().notNull(), // first characters of the key, for recognising it in lists
+  hash: text().notNull().unique(),
+  scopes: text().notNull().default(''), // comma-separated: create, edit, delete (reading is always allowed)
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at'),
+  lastUsedAt: integer('last_used_at'),
+  revokedAt: integer('revoked_at'),
+  revokedBy: text('revoked_by'),
+}, table => [
+  index('api_keys_owner_idx').on(table.ownerEmail),
+])

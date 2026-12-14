@@ -50,7 +50,8 @@ const ROUTE_RULES: [method: string | null, prefix: string, role: Role][] = [
   [null, '/api/link/lock', 'admin'],
   [null, '/api/link/unlock', 'admin'],
   [null, '/api/backup', 'admin'],
-  [null, '/api/mcp', 'admin'],
+  [null, '/api/mcp', 'viewer'], // each tool checks its own scope (see api-keys.ts)
+  [null, '/api/keys/', 'viewer'],
   ['POST', '/api/settings/', 'admin'],
   // editor
   [null, '/api/link/create', 'editor'],
@@ -82,7 +83,7 @@ export function hasRole(role: Role | undefined, needed: Role): boolean {
 /** Resolves the caller's role and stores it on event.context.role. Throws 403 for disabled users. */
 export async function resolveRole(event: H3Event): Promise<Role> {
   const authMethod = event.context.authMethod as string | undefined
-  if (authMethod !== 'access-user') {
+  if (authMethod !== 'access-user' && authMethod !== 'api-key') {
     event.context.role = 'admin'
     return 'admin'
   }
@@ -90,6 +91,11 @@ export async function resolveRole(event: H3Event): Promise<Role> {
   const config = useRuntimeConfig(event)
   const email = String(event.context.userEmail || '').toLowerCase()
   const allowedDomains = parseList(config.allowedEmailDomains)
+  // Keys made with the site token belong to root@<host> and act as admin.
+  if (authMethod === 'api-key' && email.startsWith('root@')) {
+    event.context.role = 'admin'
+    return 'admin'
+  }
   if (allowedDomains.length && !allowedDomains.includes(email.split('@')[1] || ''))
     throw createError({ status: 403, statusText: 'This account is not allowed' })
 
@@ -127,10 +133,13 @@ export async function resolveRole(event: H3Event): Promise<Role> {
 }
 
 export function getActor(event: H3Event): Actor {
+  const key = event.context.apiKey as { name: string } | undefined
+  const viaMcp = event.path?.startsWith('/api/mcp')
   return {
     email: String(event.context.userEmail || 'system').toLowerCase(),
     role: isRole(event.context.role) ? event.context.role : 'admin',
-    authMethod: String(event.context.authMethod || 'system'),
+    // e.g. "mcp:Claude Code laptop" or "api-key:Zapier" for personal API keys
+    authMethod: key ? `${viaMcp ? 'mcp' : 'api-key'}:${key.name}` : String(event.context.authMethod || 'system'),
   }
 }
 

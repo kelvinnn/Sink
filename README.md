@@ -22,6 +22,7 @@ Hosted shorteners such as Bitly, Short.io, Rebrandly and Dub typically put retar
 | Clicks dashboard: filters, weekday × hour heatmap, breakdowns, CSV export | — | ✅ |
 | Slugs with `/` and `.` (`menu/lunch`, `price-list.pdf`) | — | ✅ |
 | Team access: Cloudflare Access sign-in with admin / editor / viewer roles | Single shared admin | ✅ |
+| Personal API keys for AI assistants (Claude, Codex) over MCP, scoped and attributed | Shared site token | ✅ |
 | Activity log: who created, changed or deleted what, and when | — | ✅ |
 | Restore deleted links and revert to any earlier version | — | ✅ |
 | Link locks (optionally until a date) for links on printed materials | — | ✅ |
@@ -75,6 +76,19 @@ An admin sets one **QR style** for the whole dashboard (Settings → QR style), 
 
 ### 🔗 Links page ("link in bio")
 Replace Linktree-style pages with your own: an admin edits a title, subtitle, logo, colours and an ordered list of buttons (Settings → Links page, with a live preview). Every button is one of your short links, so each tap is in the click log and fires your tracking page. Publish it on a path of your choice (for example `/links`); set `NUXT_BIO_HOME=true` to also show it on the home page instead of the home redirect. Off until you publish it.
+
+### 🤖 AI assistants over MCP, with personal API keys
+Sink's built-in MCP server lets Claude, Codex and other MCP clients create and look up short links. This fork adds personal API keys so each assistant acts as a known person:
+
+- Everyone creates their own keys on the **API keys** page. A key is shown once and only its hash is stored. Admins can see and revoke every key.
+- A key acts as its owner, capped by the owner's current role. Reading is always allowed; *create*, *edit* and *delete* are granted per key. MCP clients only see the tools their key allows, and locked links stay locked.
+- Links an assistant creates are tagged `via-mcp` (or `via-api` from scripts), and every action shows up in the activity log as the person plus the key name.
+- Keys can expire, are revoked instantly, and stop working when their owner is disabled. A key cannot manage keys or reach admin routes.
+- Works on your public short domain, so cloud clients such as Claude.ai connectors can reach it while the dashboard stays behind Cloudflare Access. Unknown keys get the same answer as an unknown link.
+
+```bash
+claude mcp add --transport http --scope user sink https://your-short.domain/api/mcp --header "Authorization: Bearer snk_…"
+```
 
 ### 🕶️ Hidden admin
 Set `NUXT_ADMIN_HOST` (for example `admin.example.com`, behind Cloudflare Access) and the dashboard, API and static files are served only there. Your public short domain answers every other path like an unknown link. Alternatively, `NUXT_ADMIN_GATE_PATH` unlocks the dashboard through a secret path. Either way `robots.txt` is neutral, `workers.dev` and preview URLs are off, and the redirect page carries no branding.

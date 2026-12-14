@@ -1,4 +1,5 @@
-export type AuthMethod = 'site-token' | 'access-user' | 'access-service'
+// Fork: 'api-key' for personal API keys
+export type AuthMethod = 'site-token' | 'access-user' | 'access-service' | 'api-key'
 
 export interface VerifyResponse {
   name: string

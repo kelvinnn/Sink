@@ -3,6 +3,9 @@ import { timingSafeEqual } from 'node:crypto'
 export default eventHandler(async (event) => {
   if (!event.path.startsWith('/api/'))
     return
+  // Fork: already authenticated by an earlier middleware (personal API key).
+  if (event.context.authMethod)
+    return
 
   const token = getHeader(event, 'Authorization')?.replace(/^Bearer\s+/, '')
   if (await verifySiteToken(token, useRuntimeConfig(event).siteToken)) {

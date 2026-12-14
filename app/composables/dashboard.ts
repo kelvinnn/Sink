@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import { Activity, ChartArea, FolderSync, History, LayoutList, Link, MousePointerClick, QrCode, ScanSearch, ShieldCheck, Trash2, Users } from '@lucide/vue'
+import { Activity, ChartArea, FolderSync, History, KeyRound, LayoutList, Link, MousePointerClick, QrCode, ScanSearch, ShieldCheck, Trash2, Users } from '@lucide/vue'
 import { computed } from 'vue'
 import { useRoute } from '#imports'
 
@@ -49,6 +49,11 @@ export const DASHBOARD_ROUTES = {
     paths: ['/dashboard/deleted'],
     titleKey: 'nav.deleted',
     icon: Trash2,
+  },
+  apiKeys: {
+    paths: ['/dashboard/api-keys'],
+    titleKey: 'nav.api_keys',
+    icon: KeyRound,
   },
   users: {
     paths: ['/dashboard/users'],

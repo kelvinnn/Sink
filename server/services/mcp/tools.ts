@@ -218,6 +218,9 @@ function toolErrorText(toolName: string, error: unknown): string {
  */
 export function registerMcpTools(server: McpServer, event: H3Event): void {
   for (const tool of [...linkTools, ...analyticsTools]) {
+    // Fork: only offer tools the caller's role and API key scopes allow.
+    if (!isMcpToolAllowed(event, tool.name))
+      continue
     server.registerTool(tool.name, {
       // Titles are the display form of the name (`list_links` → `List links`),
       // and annotations fall back to the hints every Sink tool shares.

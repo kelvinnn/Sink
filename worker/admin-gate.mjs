@@ -74,7 +74,24 @@ function notFound(env) {
   return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } })
 }
 
-function publicResponse(request, env, url, inner, context) {
+/** Fork: true when the bearer is an active personal API key (only its SHA-256 hash is stored). */
+async function isActiveApiKey(env, bearer) {
+  if (!env.DB || !bearer.startsWith('snk_') || bearer.length > 128)
+    return false
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bearer))
+  const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+  try {
+    const row = await env.DB.prepare('select 1 as ok from api_keys where hash = ? and revoked_at is null and (expires_at is null or expires_at > ?)')
+      .bind(hash, Math.floor(Date.now() / 1000))
+      .first()
+    return !!row
+  }
+  catch {
+    return false
+  }
+}
+
+async function publicResponse(request, env, url, inner, context) {
   const { pathname } = url
   if (pathname === '/robots.txt')
     return new Response('User-agent: *\nAllow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
@@ -95,6 +112,9 @@ function publicResponse(request, env, url, inner, context) {
     const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : ''
     const isApi = pathname.toLowerCase() === '/api' || pathname.toLowerCase().startsWith('/api/')
     if (isApi && env.NUXT_SITE_TOKEN && timingSafeEqual(bearer, env.NUXT_SITE_TOKEN))
+      return inner.fetch(request, env, context)
+    // Personal API keys (MCP clients, scripts). Unknown or revoked keys look like an unknown link.
+    if (isApi && await isActiveApiKey(env, bearer))
       return inner.fetch(request, env, context)
     return notFound(env)
   }

@@ -56,3 +56,17 @@ export const UnlockLinkSchema = z.object({
 export const LinkLocksQuerySchema = z.object({
   ids: z.string().trim().max(8000).optional().describe('Comma-separated link ids. Omit to list all active locks.'),
 })
+
+// Fork: personal API keys
+export const API_KEY_SCOPES = ['create', 'edit', 'delete'] as const
+export type ApiKeyScope = typeof API_KEY_SCOPES[number] | 'read'
+
+export const CreateApiKeySchema = z.object({
+  name: z.string().trim().min(1).max(64).describe('What the key is for, e.g. "Claude Code on my laptop".'),
+  scopes: z.array(z.enum(API_KEY_SCOPES)).max(3).default(['create']).describe('Reading is always allowed.'),
+  expiresInDays: z.number().int().min(1).max(3650).nullable().default(null).describe('Null = no expiry.'),
+})
+
+export const RevokeApiKeySchema = z.object({
+  id: z.string().trim().min(1).max(64),
+})

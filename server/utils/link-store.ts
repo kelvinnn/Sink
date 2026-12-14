@@ -72,6 +72,10 @@ export async function getLinkWithMetadata(event: H3Event, slug: string): Promise
 }
 
 export async function createLink(event: H3Event, link: Link): Promise<boolean> {
+  // Fork: tag links created with an API key (via-mcp / via-api) so they are easy to review.
+  const agentTag = agentTagFor(event)
+  if (agentTag && !link.tags.includes(agentTag) && link.tags.length < 10)
+    link.tags = [...link.tags, agentTag]
   // Fork: an expired link with the same slug is overwritten by a create; keep its last version.
   const replaced = await d1GetAnyLink(event, link.slug).catch(() => null)
   assertDestinationAllowed(event, link) // Fork: destination allow-list

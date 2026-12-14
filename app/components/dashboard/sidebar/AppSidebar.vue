@@ -49,46 +49,55 @@ const platformItems = computed<NavItem[]>(() => [
   },
 ])
 
-const settingsItems = computed<NavItem[]>(() => isAdmin.value
-  ? [
-      {
-        title: 'nav.activity',
-        url: '/dashboard/activity',
-        icon: DASHBOARD_ROUTES.activity.icon,
-        isActive: isActive('activity'),
-      },
-      {
-        title: 'nav.users',
-        url: '/dashboard/users',
-        icon: DASHBOARD_ROUTES.users.icon,
-        isActive: isActive('users'),
-      },
-      {
-        title: 'nav.known_ips',
-        url: '/dashboard/known-ips',
-        icon: DASHBOARD_ROUTES.knownIps.icon,
-        isActive: isActive('knownIps'),
-      },
-      {
-        title: 'nav.qr_style',
-        url: '/dashboard/qr-style',
-        icon: DASHBOARD_ROUTES.qrStyle.icon,
-        isActive: isActive('qrStyle'),
-      },
-      {
-        title: 'nav.bio',
-        url: '/dashboard/bio',
-        icon: DASHBOARD_ROUTES.bio.icon,
-        isActive: isActive('bio'),
-      },
-      {
-        title: 'nav.migrate',
-        url: '/dashboard/migrate',
-        icon: DASHBOARD_ROUTES.migrate.icon,
-        isActive: isActive('migrate'),
-      },
-    ]
-  : [])
+const settingsItems = computed<NavItem[]>(() => [
+  // Fork: everyone manages their own API keys; the rest of Settings is admin-only.
+  {
+    title: 'nav.api_keys',
+    url: '/dashboard/api-keys',
+    icon: DASHBOARD_ROUTES.apiKeys.icon,
+    isActive: isActive('apiKeys'),
+  },
+  ...(isAdmin.value
+    ? [
+        {
+          title: 'nav.activity',
+          url: '/dashboard/activity',
+          icon: DASHBOARD_ROUTES.activity.icon,
+          isActive: isActive('activity'),
+        },
+        {
+          title: 'nav.users',
+          url: '/dashboard/users',
+          icon: DASHBOARD_ROUTES.users.icon,
+          isActive: isActive('users'),
+        },
+        {
+          title: 'nav.known_ips',
+          url: '/dashboard/known-ips',
+          icon: DASHBOARD_ROUTES.knownIps.icon,
+          isActive: isActive('knownIps'),
+        },
+        {
+          title: 'nav.qr_style',
+          url: '/dashboard/qr-style',
+          icon: DASHBOARD_ROUTES.qrStyle.icon,
+          isActive: isActive('qrStyle'),
+        },
+        {
+          title: 'nav.bio',
+          url: '/dashboard/bio',
+          icon: DASHBOARD_ROUTES.bio.icon,
+          isActive: isActive('bio'),
+        },
+        {
+          title: 'nav.migrate',
+          url: '/dashboard/migrate',
+          icon: DASHBOARD_ROUTES.migrate.icon,
+          isActive: isActive('migrate'),
+        },
+      ]
+    : []),
+])
 </script>
 
 <template>

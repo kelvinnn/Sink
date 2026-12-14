@@ -36,7 +36,8 @@
     "deleted": "Deleted links",
     "users": "Users",
     "qr_style": "QR style",
-    "bio": "Links page"
+    "bio": "Links page",
+    "api_keys": "API keys"
   },
   "sidebar": {
     "subtitle": "短链接服务",
