@@ -116,10 +116,30 @@ async function publicResponse(request, env, url, inner, context) {
     // Personal API keys (MCP clients, scripts). Unknown or revoked keys look like an unknown link.
     if (isApi && await isActiveApiKey(env, bearer))
       return inner.fetch(request, env, context)
+    // MCP clients probe the endpoint before sending a key, and expect a 401 asking for a bearer
+    // token (not a redirect). The answer is generic: it does not reveal what runs behind it.
+    if (pathname.toLowerCase() === '/api/mcp')
+      return mcpUnauthorized()
     return notFound(env)
   }
 
-  return inner.fetch(request, env, context)
+  // Discovery documents (OAuth metadata, security.txt, ...): none here.
+  if (pathname.startsWith('/.well-known/'))
+    return new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
+
+  const response = await inner.fetch(request, env, context)
+  // Paths that are neither short links nor redirects fall through to the dashboard's app shell.
+  // Never serve that on a public host: answer like an unknown link instead.
+  if (response.headers.get('x-powered-by') === 'Nuxt' && (response.headers.get('content-type') || '').includes('text/html'))
+    return notFound(env)
+  return response
+}
+
+function mcpUnauthorized() {
+  return new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Unauthorized: send Authorization: Bearer <API key>' } }), {
+    status: 401,
+    headers: { 'Content-Type': 'application/json', 'WWW-Authenticate': 'Bearer realm="mcp"', 'Cache-Control': 'no-store' },
+  })
 }
 
 function hasAccessToken(request) {

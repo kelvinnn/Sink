@@ -84,7 +84,7 @@ Sink's built-in MCP server lets Claude, Codex and other MCP clients create and l
 - A key acts as its owner, capped by the owner's current role. Reading is always allowed; *create*, *edit* and *delete* are granted per key. MCP clients only see the tools their key allows, and locked links stay locked.
 - Links an assistant creates are tagged `via-mcp` (or `via-api` from scripts), and every action shows up in the activity log as the person plus the key name.
 - Keys can expire, are revoked instantly, and stop working when their owner is disabled. A key cannot manage keys or reach admin routes.
-- Works on your public short domain, so cloud clients such as Claude.ai connectors can reach it while the dashboard stays behind Cloudflare Access. Unknown keys get the same answer as an unknown link.
+- Works on your public short domain, so cloud clients such as Claude.ai connectors can reach it while the dashboard stays behind Cloudflare Access. Without a valid key, `/api/mcp` answers with a generic `401` (what MCP clients expect when probing); every other API path answers like an unknown link, and the dashboard's app shell is never served on a public host.
 
 ```bash
 claude mcp add --transport http --scope user sink https://your-short.domain/api/mcp --header "Authorization: Bearer snk_…"
