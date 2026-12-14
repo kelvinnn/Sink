@@ -127,7 +127,7 @@ describe('admin host mode', () => {
     expect((await onHost('localhost', '/api/verify', { Authorization: `Bearer ${import.meta.env.NUXT_SITE_TOKEN}` })).status).toBe(200)
   })
 
-  it('answers MCP probes with a generic 401 and never serves the app shell publicly', async () => {
+  it('hides the MCP endpoint without a key and never serves the app shell publicly', async () => {
     enable()
     const probe = await exports.default.fetch(new Request('http://localhost/api/mcp', {
       method: 'POST',
@@ -135,14 +135,10 @@ describe('admin host mode', () => {
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
     }))
-    expect(probe.status).toBe(401)
-    expect(probe.headers.get('www-authenticate')).toContain('Bearer')
-    const body = await probe.text()
-    expect(body).toContain('jsonrpc')
-    expect(body.toLowerCase()).not.toContain('sink')
+    expect(probe.status).toBe(302)
+    expect(probe.headers.get('location')).toBe(NOT_FOUND)
 
-    expect((await onHost('localhost', '/.well-known/oauth-protected-resource/api/mcp')).status).toBe(404)
-    for (const path of ['/.env', '/foo%20bar', '/_ignored']) {
+    for (const path of ['/.well-known/oauth-protected-resource/api/mcp', '/.env', '/foo%20bar', '/_ignored']) {
       const response = await onHost('localhost', path)
       expect(response.headers.get('x-powered-by'), path).toBeNull()
       expect(response.status, path).toBe(302)
