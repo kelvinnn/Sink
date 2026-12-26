@@ -55,14 +55,29 @@ export default eventHandler(async (event) => {
   const { linkCacheTtl, caseSensitive, redirectWithQuery, redirectStatusCode, redirectNoStore } = useRuntimeConfig(event)
   const runtimeConfig = useRuntimeConfig(event)
   const { linkProxyEnabled } = runtimeConfig.public
-  // runtimeConfig.homeURL reads the deprecated NUXT_HOME_URL at runtime.
-  const homeURL = runtimeConfig.public.homeURL || runtimeConfig.homeURL
   const { cloudflare } = event.context
+
+  // Fork: each configured domain has its own links, home page and unknown-link page. With no
+  // extra domain configured this is the default domain and the instance-wide settings.
+  const site = getRequestSite(event)
+  // A host outside every configured domain serves no short links.
+  if (site.kind === 'unknown')
+    return
+  const homeURL = site.settings.home
+  const notFoundRedirect = site.settings.notFound
 
   if (event.path === '/' && homeURL)
     return sendRedirect(event, homeURL)
 
-  const { notFoundRedirect } = useRuntimeConfig(event)
+  // An extra domain never falls through to the app's own pages.
+  if (site.kind === 'domain' && (event.path === '/' || event.path.startsWith('/?'))) {
+    if (homeURL)
+      return sendRedirect(event, homeURL)
+    if (notFoundRedirect)
+      return sendRedirect(event, notFoundRedirect, 302)
+    throw createError({ status: 404, statusText: 'Not found' })
+  }
+
   // Bypass redirect check for notFoundRedirect path to prevent infinite loop
   if (notFoundRedirect && event.path === notFoundRedirect) {
     return
@@ -74,11 +89,12 @@ export default eventHandler(async (event) => {
     let link: Link | null = null
 
     const lowerCaseSlug = slug.toLowerCase()
-    link = await getLink(event, caseSensitive ? slug : lowerCaseSlug, linkCacheTtl)
+    // Fork: the lookup key carries the request's domain, so a link is only found on its own domain.
+    link = await getLink(event, requestLinkKey(site, caseSensitive ? slug : lowerCaseSlug), linkCacheTtl)
 
     if (!caseSensitive && !link && lowerCaseSlug !== slug) {
       console.log('original slug fallback:', `slug:${slug} lowerCaseSlug:${lowerCaseSlug}`)
-      link = await getLink(event, slug, linkCacheTtl)
+      link = await getLink(event, requestLinkKey(site, slug), linkCacheTtl)
     }
 
     if (link) {

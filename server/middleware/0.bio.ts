@@ -3,15 +3,19 @@ import { renderBioPage } from '#shared/utils/bio-page'
 
 // Fork: links page ("link in bio"). Served on its path when enabled in the dashboard, and on `/`
 // only when NUXT_BIO_HOME=true. Runs before the redirect middleware.
+// Each configured domain has its own page; a domain without one serves none.
 export default eventHandler(async (event) => {
   if (!['GET', 'HEAD'].includes(event.method) || !event.context.cloudflare?.env?.DB)
     return
   const path = event.path.split('?')[0]!.replace(/\/+$/, '') || '/'
-  if (path === '/' ? !useRuntimeConfig(event).bioHome : path.includes('/', 1) || path.startsWith('/_') || path.startsWith('/api') || path.startsWith('/dashboard'))
+  const site = getRequestSite(event)
+  if (site.kind === 'unknown')
+    return
+  if (path === '/' ? !site.settings.bioHome : path.includes('/', 1) || path.startsWith('/_') || path.startsWith('/api') || path.startsWith('/dashboard'))
     return
 
   // Never let a settings read failure get in the way of a redirect.
-  const setting = await getSetting(event, 'bio', BioPageSchema).catch((error) => {
+  const setting = await getSetting(event, domainSettingKey('bio', site.kind === 'domain' ? site.settings.domain : null), BioPageSchema).catch((error) => {
     console.error({ event: 'bio.settings.read.failed', message: String(error) })
     return null
   })

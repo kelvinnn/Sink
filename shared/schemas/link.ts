@@ -1,5 +1,6 @@
 import { customAlphabet } from 'nanoid'
 import { z } from 'zod'
+import { DOMAIN_PATTERN, linkKeyRegex, splitLinkKey } from '../utils/link-key'
 import { LINK_PASSWORD_MASK_PREFIX } from '../utils/link-password'
 
 const { slugRegex, reserveSlug } = useAppConfig()
@@ -57,13 +58,17 @@ export const UrlSchema = z.string()
   .max(MAX_URL_LENGTH, `URL must not exceed ${MAX_URL_LENGTH} characters`)
   .url('URL format is invalid')
 export const SlugSchema = z.string().trim().max(2048).regex(new RegExp(slugRegex))
+// Fork: a link on another configured domain is addressed as `@<domain>/<slug>` (see shared/utils/link-key.ts).
+// The server refuses domains that are not configured before anything is written.
+export const LinkKeySchema = z.string().trim().max(2048).regex(linkKeyRegex(new RegExp(slugRegex)))
+export const DomainSchema = z.string().trim().toLowerCase().max(253).regex(DOMAIN_PATTERN, 'Domain format is invalid')
 // `server/middleware/1.redirect.ts` skips reserved slugs before it looks a link up, so a
 // link written to one never redirects. Reject them where new links come in, and compare
 // case-insensitively because write paths lowercase the slug unless `caseSensitive` is set.
 // Never apply this to stored or legacy KV records: links written before this check must
 // stay readable, exportable, and deletable.
-const NewSlugSchema = SlugSchema.refine(
-  slug => !reservedSlugs.has(slug.split('/')[0]!.toLowerCase()),
+const NewSlugSchema = LinkKeySchema.refine(
+  slug => !reservedSlugs.has(splitLinkKey(slug).path.split('/')[0]!.toLowerCase()),
   'slug is reserved',
 )
 const TimestampSchema = z.number().int().safe()
@@ -75,7 +80,7 @@ const ExpirationSchema = TimestampSchema.refine(expiration => expiration > Math.
 /** The writable link fields. Descriptions carry into the generated MCP tool schemas. */
 export const LinkFieldsSchema = z.object({
   url: UrlSchema.describe('The target URL.'),
-  slug: SlugSchema.describe('The slug identifying the short link.'),
+  slug: LinkKeySchema.describe('The slug identifying the short link. A link on another configured domain is addressed as `@<domain>/<slug>`.'),
   comment: z.string().trim().max(2048).optional().describe('Optional internal note.'),
   expiration: ExpirationSchema.optional().describe('Unix seconds. Must be in the future.'),
   title: z.string().trim().max(256).optional().describe('Overrides the title in the link preview.'),
@@ -92,9 +97,12 @@ export const LinkFieldsSchema = z.object({
   tags: TagsSchema.describe('Up to 10 normalized link tags, each 1-32 characters.'),
 })
 
+const NewLinkDomainSchema = DomainSchema.optional().describe('Domain to create the link on. Omit for the default domain, or when the slug already carries `@<domain>/`.')
+
 export const CreateLinkSchema = LinkFieldsSchema.extend({
   id: IdSchema.default(nanoid(10)),
   slug: NewSlugSchema.default(nanoid()),
+  domain: NewLinkDomainSchema,
   createdAt: TimestampSchema.default(() => Math.floor(Date.now() / 1000)),
   updatedAt: TimestampSchema.default(() => Math.floor(Date.now() / 1000)),
 })
@@ -105,6 +113,7 @@ export const EditLinkSchema = LinkFieldsSchema.extend({
 
 export const ImportLinkSchema = LinkFieldsSchema.extend({
   slug: NewSlugSchema,
+  domain: NewLinkDomainSchema,
   id: z.preprocess(value => typeof value === 'string' && !value.trim() ? undefined : value, IdSchema.optional()),
   createdAt: TimestampSchema.optional(),
   updatedAt: TimestampSchema.optional(),
@@ -125,6 +134,7 @@ const LinkKeywordSchema = z.string().trim().refine(
 
 const LinkTagFilterSchema = z.string().trim().toLowerCase().min(1).max(32).describe('Exact tag match, normalized to lowercase.')
 const LinkStatusFilterSchema = z.enum(['active', 'expired', 'all']).default('active')
+const LinkDomainFilterSchema = DomainSchema.optional().describe('Only links on this domain.')
 const LinkQueryLimitSchema = z.coerce.number().int().min(1).max(1000).default(20).describe('Maximum number of results, 1-1000.')
 
 /** Read contracts shared by the REST link routes and the MCP link tools. */
@@ -132,6 +142,7 @@ export const LinkFilterQuerySchema = z.object({
   q: LinkKeywordSchema.optional(),
   url: z.string().trim().url().max(MAX_URL_LENGTH).optional().describe('Target URL matched exactly.'),
   tag: LinkTagFilterSchema.optional(),
+  domain: LinkDomainFilterSchema,
   status: LinkStatusFilterSchema,
 })
 
@@ -149,6 +160,7 @@ export const ListLinksQuerySchema = z.object({
   cursor: z.string().trim().max(1024).optional().describe('Pagination cursor returned by a previous call.'),
   sort: z.enum(['az', 'za', 'newest', 'oldest']).default('newest'),
   tag: LinkTagFilterSchema.optional(),
+  domain: LinkDomainFilterSchema,
   status: LinkStatusFilterSchema,
 })
 
@@ -157,7 +169,7 @@ export const LinkSlugQuerySchema = z.object({
 })
 
 export const DeleteLinkSchema = z.object({
-  slug: SlugSchema.min(1),
+  slug: LinkKeySchema.min(1),
 })
 
 export function parseLegacyKvLink(value: unknown, slug: string) {

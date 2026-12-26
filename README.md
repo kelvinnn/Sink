@@ -30,6 +30,7 @@ Hosted shorteners such as Bitly, Short.io, Rebrandly and Dub typically put retar
 | Destination allow-list: editors can only link to approved domains | — | ✅ |
 | Links page ("link in bio") built from your short links, edited in the dashboard | — | ✅ |
 | Hidden admin: dashboard, API and assets invisible on your public short domain | — | ✅ |
+| Several short domains on one instance, each with its own links, home page, tracking, QR style and links page | — | ✅ |
 | Everything in Sink: analytics, QR codes, AI slugs, geo / device routing, import / export, MCP | ✅ | ✅ |
 
 ## What it adds
@@ -93,6 +94,22 @@ claude mcp add --transport http --scope user sink https://your-short.domain/api/
 ### 🕶️ Hidden admin
 Set `NUXT_ADMIN_HOST` (for example `admin.example.com`, behind Cloudflare Access) and the dashboard, API and static files are served only there. Your public short domain answers every other path like an unknown link. Alternatively, `NUXT_ADMIN_GATE_PATH` unlocks the dashboard through a secret path. Either way `robots.txt` is neutral, `workers.dev` and preview URLs are off, and the redirect page carries no branding.
 
+### 🌐 Several short domains, one dashboard
+Set `NUXT_DOMAINS` and one instance serves more than one short domain, for example one per brand. Each domain has its own set of links, so `example.com/menu` and `go.example.org/menu` can be different links, and a link never opens on a domain it does not belong to.
+
+- Per domain: home page, unknown-link page, GTM container (or none), QR style and links page. An extra domain inherits nothing from the first one
+- Choose the domain when creating a link; links are shown, copied and QR-encoded with their own domain; the Links and Clicks pages filter by domain
+- The API, MCP tools, import / export, activity log, restore and locks all address a link on another domain as `@<domain>/<slug>`; a plain slug always means the default domain
+- The click log records which hostname each click arrived on
+- Existing links and printed QR codes are untouched: links on the first domain keep their plain slugs, and with `NUXT_DOMAINS` empty nothing changes
+- A further domain is settings only
+
+```json
+{ "example.com": { "default": true }, "go.example.org": { "home": "https://www.example.org/", "notFound": "https://www.example.org/" } }
+```
+
+Details and the order of steps for adding a domain: [FORK.md](./FORK.md#several-domains-nuxt_domains).
+
 ### 🔧 Smaller changes
 - Slugs may contain `.`, `_` and `/`
 - Stored destination URLs are never re-encoded
@@ -115,6 +132,7 @@ Set `NUXT_ADMIN_HOST` (for example `admin.example.com`, behind Cloudflare Access
 | `NUXT_ALLOWED_EMAIL_DOMAINS` | *(empty)* | Optional extra check on top of the Access policy |
 | `NUXT_ALLOWED_DESTINATION_HOSTS` | *(empty)* | Comma-separated destination hosts editors may link to (subdomains included). Empty = any host |
 | `NUXT_BIO_HOME` | `false` | Show the published links page on `/` instead of redirecting to the home URL |
+| `NUXT_DOMAINS` | *(empty)* | JSON object of short domains, each with its own links and settings (`home`, `notFound`, `gtmId`, `gtmSkipTags`, `bioHome`, `origin`). Empty = one domain |
 | `NUXT_ADMIN_GATE_PATH` | *(empty)* | Alternative to the admin host: secret path that unlocks the dashboard. Set it as a secret |
 
 Deploy exactly as upstream ([Workers guide](https://docs.sink.cool/deployment/workers)), then add the variables you want under **Worker → Settings → Variables and Secrets**. For a GTM page that behaves like classic redirects, also set `NUXT_REDIRECT_STATUS_CODE=302` and `NUXT_REDIRECT_WITH_QUERY=true`.

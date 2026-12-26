@@ -1,6 +1,7 @@
 import type { Link } from '#shared/schemas/link'
 import { escape } from 'es-toolkit/string'
 import { parseURL } from 'ufo'
+import { linkKeyPath } from '#shared/utils/link-key'
 
 const CLOAKING_IFRAME_SANDBOX = [
   'allow-scripts',
@@ -25,7 +26,7 @@ function buildMetaTags(link: Link, baseUrl: string) {
   const tags = [
     link.description ? `<meta name="description" content="${escape(link.description)}">` : '',
     `<meta property="og:type" content="website">`,
-    `<meta property="og:url" content="${escape(baseUrl)}/${escape(link.slug)}">`,
+    `<meta property="og:url" content="${escape(baseUrl)}/${escape(linkKeyPath(link.slug))}">`,
     `<meta property="og:title" content="${escape(title)}">`,
     link.description ? `<meta property="og:description" content="${escape(link.description)}">` : '',
     hasImage ? `<meta property="og:image" content="${escape(imageUrl!)}">` : '',

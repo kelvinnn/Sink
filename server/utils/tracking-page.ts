@@ -2,6 +2,7 @@ import type { H3Event } from 'h3'
 import type { Link } from '#shared/schemas/link'
 import { escape } from 'es-toolkit/string'
 import { parseURL } from 'ufo'
+import { splitLinkKey } from '#shared/utils/link-key'
 
 // Fork addition: serve a short HTML page that loads a Google Tag
 // Manager container before redirecting, so retargeting tags (Meta Pixel, Google Ads
@@ -17,8 +18,14 @@ function parseList(value: unknown): string[] {
 }
 
 /** Returns true when this request should get the tracking page instead of a plain redirect. */
+/** Fork: the tracking container is a per-domain setting; an extra domain without one gets plain redirects. */
+function trackingSettings(event: H3Event, link: Link): { gtmId: string, gtmSkipTags: unknown } {
+  const domain = getLinkDomain(event, link.slug)
+  return { gtmId: domain?.gtmId || '', gtmSkipTags: domain?.gtmSkipTags ?? useRuntimeConfig(event).gtmSkipTags }
+}
+
 export function shouldServeTrackingPage(event: H3Event, link: Link): boolean {
-  const { gtmId, gtmSkipTags } = useRuntimeConfig(event)
+  const { gtmId, gtmSkipTags } = trackingSettings(event, link)
   if (!gtmId || event.method !== 'GET')
     return false
 
@@ -36,14 +43,18 @@ function toScriptLiteral(value: unknown): string {
 }
 
 export function generateTrackingHtml(event: H3Event, link: Link, targetUrl: string): string {
-  const { gtmId, gtmMaxDelayMs } = useRuntimeConfig(event)
+  const { gtmMaxDelayMs } = useRuntimeConfig(event)
+  const { gtmId } = trackingSettings(event, link)
+  const { domain, path } = splitLinkKey(link.slug)
   const maxDelay = Math.min(Math.max(Number(gtmMaxDelayMs) || 2000, 300), 5000)
   const { host } = parseURL(targetUrl)
 
   // Pushed before the container loads so GTM triggers and audiences can use them.
   const dataLayerSeed = {
     event: 'shortlink_view',
-    shortlink_slug: link.slug,
+    shortlink_slug: path,
+    // Only present for links on an extra domain, so existing triggers keep seeing the same data.
+    ...(domain ? { shortlink_domain: domain } : {}),
     shortlink_tags: (link.tags || []).join(','),
     shortlink_destination_host: host || '',
   }

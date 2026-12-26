@@ -52,6 +52,9 @@ export default defineNuxtConfig({
     // Fork: public origin of short links (e.g. https://example.com) when the dashboard is on
     // another hostname. Empty = the hostname the dashboard is opened on.
     shortLinkOrigin: '',
+    // Fork: extra short-link domains, each with its own links and settings. JSON object keyed by
+    // hostname, see shared/utils/domains.ts. Empty = single-domain behaviour.
+    domains: '',
     adminEmails: '',
     defaultRole: 'editor',
     allowedEmailDomains: '',

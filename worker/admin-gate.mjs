@@ -14,6 +14,11 @@
 //
 // In both modes `/api` also accepts the correct site token as a bearer (for scripts).
 // Requires assets.run_worker_first so static files pass through here.
+//
+// Fork: with NUXT_DOMAINS, the home page and the unknown-link answer follow the domain the
+// request arrived on, and a host outside every configured domain gets a plain 404.
+
+import { matchHost, parseDomainConfig } from '../shared/utils/domains.ts'
 
 const COOKIE = '_g'
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30
@@ -67,8 +72,20 @@ function readCookie(request, name) {
   return null
 }
 
-function notFound(env) {
-  const target = env.NUXT_NOT_FOUND_REDIRECT
+/** Settings of the configured domain a public request arrived on; null for a host outside all of them. */
+function requestSite(env, hostname) {
+  const config = parseDomainConfig(env.NUXT_DOMAINS, {
+    shortLinkOrigin: env.NUXT_SHORT_LINK_ORIGIN,
+    home: env.NUXT_PUBLIC_HOME_URL || env.NUXT_HOME_URL,
+    notFound: env.NUXT_NOT_FOUND_REDIRECT,
+    gtmId: env.NUXT_GTM_ID,
+    bioHome: String(env.NUXT_BIO_HOME) === 'true',
+  })
+  return matchHost(config, hostname).settings
+}
+
+function notFound(site) {
+  const target = site?.notFound
   if (target)
     return new Response(null, { status: 302, headers: { 'Location': target, 'Cache-Control': 'no-store' } })
   return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } })
@@ -93,18 +110,20 @@ async function isActiveApiKey(env, bearer) {
 
 async function publicResponse(request, env, url, inner, context) {
   const { pathname } = url
+  const site = requestSite(env, url.hostname)
+  if (!site)
+    return notFound(null)
   if (pathname === '/robots.txt')
     return new Response('User-agent: *\nAllow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
 
   // Fork: the links page replaces the home redirect when NUXT_BIO_HOME=true (rendered by the app).
-  if (pathname === '/' && String(env.NUXT_BIO_HOME) === 'true')
+  if (pathname === '/' && site.bioHome)
     return inner.fetch(request, env, context)
 
   if (pathname === '/') {
-    const home = env.NUXT_PUBLIC_HOME_URL || env.NUXT_HOME_URL
-    return home
-      ? new Response(null, { status: 302, headers: { 'Location': home, 'Cache-Control': 'no-store' } })
-      : notFound(env)
+    return site.home
+      ? new Response(null, { status: 302, headers: { 'Location': site.home, 'Cache-Control': 'no-store' } })
+      : notFound(site)
   }
 
   if (isSinkPath(pathname)) {
@@ -116,14 +135,14 @@ async function publicResponse(request, env, url, inner, context) {
     // Personal API keys (MCP clients, scripts). Unknown or revoked keys look like an unknown link.
     if (isApi && await isActiveApiKey(env, bearer))
       return inner.fetch(request, env, context)
-    return notFound(env)
+    return notFound(site)
   }
 
   const response = await inner.fetch(request, env, context)
   // Paths that are neither short links nor redirects fall through to the dashboard's app shell.
   // Never serve that on a public host: answer like an unknown link instead.
   if (response.headers.get('x-powered-by') === 'Nuxt' && (response.headers.get('content-type') || '').includes('text/html'))
-    return notFound(env)
+    return notFound(site)
   return response
 }
 

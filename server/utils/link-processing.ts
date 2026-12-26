@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import type { EditLink, Link } from '#shared/schemas/link'
+import { makeLinkKey, splitLinkKey } from '#shared/utils/link-key'
 
 const editableOptionalLinkFields = [
   'comment',
@@ -44,7 +45,23 @@ async function detectUnsafeLink(event: H3Event, link: Pick<Link, 'url' | 'unsafe
     link.unsafe = true
 }
 
-async function prepareIncomingLink(event: H3Event, link: Link): Promise<void> {
+/**
+ * Fork: folds an optional `domain` field of a new link into its slug (`@<domain>/<slug>`), so the
+ * stored link has a single key. The field itself is never stored.
+ */
+export function applyLinkDomain<T extends { slug: string, domain?: string }>(link: T): void {
+  const { domain } = link
+  delete link.domain
+  if (!domain)
+    return
+  const parts = splitLinkKey(link.slug)
+  if (parts.domain && parts.domain !== domain)
+    throw createError({ status: 400, statusText: `The slug is on "${parts.domain}" but the domain is "${domain}"` })
+  link.slug = makeLinkKey(domain, parts.path)
+}
+
+async function prepareIncomingLink(event: H3Event, link: Link & { domain?: string }): Promise<void> {
+  applyLinkDomain(link)
   link.slug = normalizeSlug(event, link.slug)
   await detectUnsafeLink(event, link)
 }
@@ -89,7 +106,7 @@ async function applyEditableLinkPassword(newLink: Link, password?: string): Prom
     newLink.password = await normalizeLinkPasswordForStorage(newLink.password)
 }
 
-export async function saveNewLink(event: H3Event, link: Link): Promise<LinkResponse> {
+export async function saveNewLink(event: H3Event, link: Link & { domain?: string }): Promise<LinkResponse> {
   await prepareIncomingLink(event, link)
   await hashNewLinkPassword(link)
 
@@ -99,7 +116,7 @@ export async function saveNewLink(event: H3Event, link: Link): Promise<LinkRespo
   return buildLinkResponse(event, link)
 }
 
-export async function upsertLink(event: H3Event, link: Link): Promise<LinkResponse & { status: 'created' | 'existing' }> {
+export async function upsertLink(event: H3Event, link: Link & { domain?: string }): Promise<LinkResponse & { status: 'created' | 'existing' }> {
   await prepareIncomingLink(event, link)
 
   const existingLink = await getAuthoritativeLink(event, link.slug)

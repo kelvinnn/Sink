@@ -2,7 +2,8 @@ import type { H3Event } from 'h3'
 import type { Link } from '#shared/schemas/link'
 import type { LinkSearchItem } from '#shared/types/link'
 import type { ExpectedLinkVersion, LinkFilterOptions, ListLinksOptions, ListLinksResult, SearchLinksOptions } from '../services/link-store/d1'
-import { getRequestHost, getRequestProtocol } from 'h3'
+import { findDomain } from '../../shared/utils/domains'
+import { makeLinkKey, splitLinkKey } from '../../shared/utils/link-key'
 import {
   d1CountLinks,
   d1CreateLink,
@@ -24,13 +25,19 @@ import { insertMigratedKvLink, readCompletedLinkMigrationMarker } from '../servi
 
 export function normalizeSlug(event: H3Event, slug: string): string {
   const { caseSensitive } = useRuntimeConfig(event)
-  return caseSensitive ? slug : slug.toLowerCase()
+  // Fork: a slug may carry `@<domain>/`. The domain is always lowercase, and the default domain's
+  // own name folds back to the plain slug so a link has exactly one key.
+  const { domain, path } = splitLinkKey(slug)
+  const normalizedPath = caseSensitive ? path : path.toLowerCase()
+  return domain && domain !== getDomainConfig(event).default.domain ? makeLinkKey(domain, normalizedPath) : normalizedPath
 }
 
 export function buildShortLink(event: H3Event, slug: string): string {
-  // Fork: the dashboard may live on a separate admin hostname.
-  const origin = String(useRuntimeConfig(event).shortLinkOrigin || '').trim().replace(/\/+$/, '')
-  return `${origin || `${getRequestProtocol(event)}://${getRequestHost(event)}`}/${slug}`
+  // Fork: the dashboard may live on a separate admin hostname, and links may live on several domains.
+  const { domain, path } = splitLinkKey(slug)
+  const settings = findDomain(getDomainConfig(event), domain)
+  const origin = settings ? domainOrigin(event, settings) : `https://${domain}`
+  return `${origin}/${path}`
 }
 
 async function writeThroughCache(event: H3Event, link: Link, effectiveExpiresAt?: number | null): Promise<void> {
@@ -77,6 +84,7 @@ export async function createLink(event: H3Event, link: Link): Promise<boolean> {
   if (agentTag && !link.tags.includes(agentTag) && link.tags.length < 10)
     link.tags = [...link.tags, agentTag]
   // Fork: an expired link with the same slug is overwritten by a create; keep its last version.
+  assertLinkDomainConfigured(event, link.slug) // Fork: only configured domains
   const replaced = await d1GetAnyLink(event, link.slug).catch(() => null)
   assertDestinationAllowed(event, link) // Fork: destination allow-list
   const result = await d1CreateLink(event, link)
