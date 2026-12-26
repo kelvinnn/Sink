@@ -1,7 +1,8 @@
-import { nanoid, SlugSchema } from '#shared/schemas/link'
+import { LinkKeySchema, nanoid } from '#shared/schemas/link'
 import { IMAGE_ALLOWED_TYPES, IMAGE_MAX_SIZE } from '#shared/utils/image'
+import { linkKeyPath } from '#shared/utils/link-key'
 
-const slugValidator = SlugSchema
+const slugValidator = LinkKeySchema
 
 defineRouteMeta({
   openAPI: {
@@ -53,7 +54,8 @@ export default eventHandler(async (event) => {
   }
 
   const ext = file.type.split('/')[1]
-  const key = `images/${slug}/${nanoid(10)()}.${ext}`
+  // Fork: links on other domains (`@<domain>/<slug>`) file under their slug.
+  const key = `images/${linkKeyPath(slug)}/${nanoid(10)()}.${ext}`
 
   const arrayBuffer = await file.arrayBuffer()
   await R2.put(key, arrayBuffer, {

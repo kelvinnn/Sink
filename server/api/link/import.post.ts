@@ -48,10 +48,15 @@ export default eventHandler(async (event) => {
       const index = offset + chunkIndex
 
       try {
-        const slug = normalizeSlug(event, linkData.slug)
+        // Fork: `domain` folds into the slug; links for a domain that is not configured fail here.
+        const { domain, ...fields } = linkData
+        const target = { slug: fields.slug, domain }
+        applyLinkDomain(target)
+        const slug = normalizeSlug(event, target.slug)
+        assertLinkDomainConfigured(event, slug)
         const now = Math.floor(Date.now() / 1000)
         const link = {
-          ...linkData,
+          ...fields,
           id: linkData.id || nanoid(10)(),
           slug,
           createdAt: linkData.createdAt ?? now,

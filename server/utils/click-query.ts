@@ -1,7 +1,7 @@
 import type { SQL } from 'drizzle-orm'
 import type { H3Event } from 'h3'
 import type { ClickDimension, ClickFilter } from '#shared/schemas/click'
-import { and, eq, gte, isNotNull, lte, or, sql } from 'drizzle-orm'
+import { and, eq, gte, isNotNull, lt, lte, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { clicks } from '../database/schema'
 
@@ -29,6 +29,7 @@ const EQUALITY_FILTERS = [
   'visitorId',
   'knownIpLabel',
   'language',
+  'host',
 ] as const
 
 function escapeLike(value: string) {
@@ -48,8 +49,25 @@ export function redactClick<T extends Record<string, unknown>>(row: T): T {
   return { ...row, ip: null, ipV4: null, ipV6: null, visitorId: row.visitorId ? 'hidden' : null, latitude: null, longitude: null }
 }
 
-export function clickConditions(filter: ClickFilter, overrides: Partial<Pick<ClickFilter, 'bots' | 'known'>> & { searchIp?: boolean } = {}): SQL | undefined {
+/**
+ * Resolves the `domain` filter against the configured domains. Clicks carry their link's key in
+ * `slug`, so a domain is a key range (see shared/utils/link-key.ts).
+ */
+export function clickDomainScope(event: H3Event, filter: Pick<ClickFilter, 'domain'>): { domain?: string | null } {
+  const domain = resolveDomainParam(event, filter.domain)
+  return domain === undefined ? {} : { domain }
+}
+
+export function clickConditions(filter: ClickFilter, overrides: Partial<Pick<ClickFilter, 'bots' | 'known'>> & { searchIp?: boolean, domain?: string | null } = {}): SQL | undefined {
   const conditions: (SQL | undefined)[] = []
+  if (overrides.domain !== undefined) {
+    const { from, to, inside } = domainKeyRange(overrides.domain)
+    conditions.push(inside ? and(gte(clicks.slug, from), lt(clicks.slug, to)) : or(lt(clicks.slug, from), gte(clicks.slug, to)))
+  }
+  else if (filter.domain !== undefined) {
+    // A domain filter must be resolved by the caller; never silently ignore it.
+    throw createError({ status: 500, statusText: 'Unresolved domain filter' })
+  }
   if (filter.startAt !== undefined)
     conditions.push(gte(clicks.ts, filter.startAt * 1000))
   if (filter.endAt !== undefined)
@@ -101,7 +119,7 @@ export function clickConditions(filter: ClickFilter, overrides: Partial<Pick<Cli
 }
 
 /** SQL expression for a breakdown dimension. Time buckets use the client's UTC offset. */
-export function dimensionExpression(dimension: ClickDimension, tzOffset: number): SQL {
+export function dimensionExpression(dimension: ClickDimension, tzOffset: number, defaultDomain = ''): SQL {
   const local = sql`(${clicks.ts} / 1000 + ${tzOffset * 60})`
   switch (dimension) {
     case 'hour':
@@ -114,6 +132,9 @@ export function dimensionExpression(dimension: ClickDimension, tzOffset: number)
       return sql`coalesce(${clicks.tags}, '')`
     case 'ip':
       return sql`${clicks.ip}`
+    case 'domain':
+      // The domain is the `@<domain>/` part of the link key; plain slugs are the default domain.
+      return sql`case when substr(${clicks.slug}, 1, 1) = '@' and instr(${clicks.slug}, '/') > 2 then substr(${clicks.slug}, 2, instr(${clicks.slug}, '/') - 2) else ${defaultDomain} end`
     default:
       return sql`${clicks[dimension]}`
   }
@@ -158,6 +179,7 @@ export const CLICK_CSV_COLUMNS = [
   'botReason',
   'knownIpLabel',
   'knownIpExclude',
+  'host',
   'ua',
 ] as const
 

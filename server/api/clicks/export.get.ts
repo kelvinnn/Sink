@@ -12,7 +12,7 @@ defineRouteMeta({
 export default eventHandler(async (event) => {
   const query = await getValidatedQuery(event, ClickExportQuerySchema.parse)
   const db = useClickDb(event)
-  const where = clickConditions(query)
+  const where = clickConditions(query, clickDomainScope(event, query))
   const lines: string[] = [CLICK_CSV_COLUMNS.join(',')]
   const pageSize = 1000
   let offset = 0

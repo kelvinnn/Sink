@@ -23,6 +23,7 @@ import {
   ViewsQuerySchema,
 } from '../../utils/analytics-queries'
 import { useWAE } from '../../utils/cloudflare'
+import { listDomains, resolveDomainParam } from '../../utils/domains'
 import { checkLinksPage } from '../../utils/link-check'
 import { sanitizeLinkPassword, sanitizeLinksPassword } from '../../utils/link-password'
 import { removeLink, replaceLink, saveNewLink, upsertLink } from '../../utils/link-processing'
@@ -55,16 +56,18 @@ function defineTool<S extends StandardSchemaWithJSON>(tool: Omit<McpToolDefiniti
 }
 
 const FILTER_NOTE = 'Every filter accepts a comma-separated list of values.'
+// Fork: several short-link domains, each with its own links.
+const DOMAIN_NOTE = 'A link on a domain other than the default one is addressed as `@<domain>/<slug>`; a plain slug always means the default domain. list_domains shows the configured domains.'
 
 /** Tools reaching the link store, which the REST routes gate through middleware. */
 const linkTools: McpToolDefinition[] = [
   defineTool({
     name: 'list_links',
-    description: 'List short links newest first, with cursor pagination. Use search_links when looking for a specific link.',
+    description: 'List short links newest first, with cursor pagination. Use search_links when looking for a specific link. `domain` limits the list to one configured domain.',
     inputSchema: ListLinksQuerySchema,
     annotations: { readOnlyHint: true },
     async handler(event, args) {
-      const list = await listLinks(event, args)
+      const list = await listLinks(event, { ...args, domain: resolveDomainParam(event, args.domain) })
       return { ...list, links: sanitizeLinksPassword(list.links) }
     },
   }),
@@ -74,13 +77,13 @@ const linkTools: McpToolDefinition[] = [
     inputSchema: SearchLinksQuerySchema,
     annotations: { readOnlyHint: true },
     async handler(event, args) {
-      const links = args.q || args.url ? await searchLinks(event, args) : []
+      const links = args.q || args.url ? await searchLinks(event, { ...args, domain: resolveDomainParam(event, args.domain) }) : []
       return { links }
     },
   }),
   defineTool({
     name: 'get_link',
-    description: 'Read a single short link by slug, including its stored metadata.',
+    description: `Read a single short link by slug, including its stored metadata. ${DOMAIN_NOTE}`,
     inputSchema: LinkSlugQuerySchema,
     annotations: { readOnlyHint: true },
     async handler(event, args) {
@@ -97,7 +100,7 @@ const linkTools: McpToolDefinition[] = [
     inputSchema: LinkFilterQuerySchema,
     annotations: { readOnlyHint: true },
     async handler(event, args) {
-      return { count: await countLinks(event, args) }
+      return { count: await countLinks(event, { ...args, domain: resolveDomainParam(event, args.domain) }) }
     },
   }),
   defineTool({
@@ -107,6 +110,15 @@ const linkTools: McpToolDefinition[] = [
     annotations: { readOnlyHint: true },
     async handler(event) {
       return { tags: await listTags(event) }
+    },
+  }),
+  defineTool({
+    name: 'list_domains',
+    description: 'List the short-link domains this instance serves, the default one first. Each domain has its own set of links.',
+    inputSchema: z.object({}),
+    annotations: { readOnlyHint: true },
+    async handler(event) {
+      return { domains: listDomains(event) }
     },
   }),
   defineTool({
@@ -120,7 +132,7 @@ const linkTools: McpToolDefinition[] = [
   }),
   defineTool({
     name: 'create_link',
-    description: 'Create a short link. Fails when the slug is already taken; use upsert_link to reuse an existing link instead.',
+    description: `Create a short link. Fails when the slug is already taken on that domain; use upsert_link to reuse an existing link instead. Set \`domain\` to create it on a configured domain other than the default one. ${DOMAIN_NOTE}`,
     inputSchema: CreateLinkSchema,
     annotations: { destructiveHint: false, idempotentHint: false },
     handler(event, args) {
@@ -129,7 +141,7 @@ const linkTools: McpToolDefinition[] = [
   }),
   defineTool({
     name: 'update_link',
-    description: 'Replace an existing link identified by slug. Every writable field is overwritten and any omitted optional field is cleared, so read the link with get_link first and send it back complete. An empty password clears protection while an omitted one keeps it.',
+    description: `${DOMAIN_NOTE} Replace an existing link identified by slug. Every writable field is overwritten and any omitted optional field is cleared, so read the link with get_link first and send it back complete. An empty password clears protection while an omitted one keeps it.`,
     inputSchema: EditLinkSchema,
     annotations: { destructiveHint: true, idempotentHint: true },
     handler(event, args) {
@@ -138,7 +150,7 @@ const linkTools: McpToolDefinition[] = [
   }),
   defineTool({
     name: 'upsert_link',
-    description: 'Return the existing link for a slug, or create it when absent. The result reports whether it was `created` or `existing`.',
+    description: `Return the existing link for a slug, or create it when absent. The result reports whether it was \`created\` or \`existing\`. ${DOMAIN_NOTE}`,
     inputSchema: CreateLinkSchema,
     annotations: { destructiveHint: false, idempotentHint: true },
     handler(event, args) {
@@ -147,7 +159,7 @@ const linkTools: McpToolDefinition[] = [
   }),
   defineTool({
     name: 'delete_link',
-    description: 'Permanently delete a short link. Existing traffic to the slug stops resolving immediately.',
+    description: `Permanently delete a short link. Existing traffic to the slug stops resolving immediately. ${DOMAIN_NOTE}`,
     inputSchema: DeleteLinkSchema,
     annotations: { destructiveHint: true, idempotentHint: true },
     async handler(event, args) {

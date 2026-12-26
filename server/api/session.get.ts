@@ -18,5 +18,9 @@ export default eventHandler((event) => {
     },
     clickLog: !!useRuntimeConfig(event).clickLog,
     shortLinkOrigin: String(useRuntimeConfig(event).shortLinkOrigin || '').trim().replace(/\/+$/, '') || null,
+    // Fork: configured short-link domains, the default first. A link on another domain has the
+    // slug `@<domain>/<slug>`.
+    domains: listDomains(event),
+    domainsError: actor.role === 'admin' ? getDomainConfig(event).error : null,
   }
 })

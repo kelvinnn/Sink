@@ -8,6 +8,7 @@ defineRouteMeta({
 })
 
 export default eventHandler(async (event) => {
-  const setting = await getSetting(event, 'qr-style', QrStyleSchema)
+  // Fork: one QR style per configured domain (`?domain=`); nothing is inherited between domains.
+  const setting = await getSetting(event, domainSettingKey('qr-style', settingsDomain(event)), QrStyleSchema)
   return { style: setting.value, configured: setting.configured, updatedAt: setting.updatedAt, updatedBy: setting.updatedBy }
 })

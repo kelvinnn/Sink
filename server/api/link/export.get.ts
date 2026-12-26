@@ -20,6 +20,13 @@ defineRouteMeta({
         schema: { type: 'string', enum: ['active', 'expired', 'all'], default: 'all' },
         description: 'Expiration status filter',
       },
+      {
+        name: 'domain',
+        in: 'query',
+        required: false,
+        schema: { type: 'string' },
+        description: 'Only links on this configured domain',
+      },
     ],
   },
 })
@@ -27,14 +34,16 @@ defineRouteMeta({
 const ExportQuerySchema = z.object({
   cursor: z.string().trim().max(1024).optional(),
   status: z.enum(['active', 'expired', 'all']).default('all'),
+  domain: z.string().trim().max(253).optional(),
 })
 
 export default eventHandler(async (event) => {
-  const { cursor, status } = await getValidatedQuery(event, ExportQuerySchema.parse)
+  const { cursor, status, domain } = await getValidatedQuery(event, ExportQuerySchema.parse)
   const kvBatchLimit = useRuntimeConfig(event).public.kvBatchLimit as string
   const limit = +kvBatchLimit
 
-  const list = await listLinks(event, { limit, cursor, status, backfillExpiration: true })
+  // Fork: links on another domain are exported under their full name (`@<domain>/<slug>`), which import accepts.
+  const list = await listLinks(event, { limit, cursor, status, domain: resolveDomainParam(event, domain), backfillExpiration: true })
   const links: Link[] = []
   for (const link of list.links) {
     if (link) {

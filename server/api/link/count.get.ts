@@ -39,5 +39,5 @@ defineRouteMeta({
 
 export default eventHandler(async (event) => {
   const query = await getValidatedQuery(event, LinkFilterQuerySchema.parse)
-  return { count: await countLinks(event, query) }
+  return { count: await countLinks(event, { ...query, domain: resolveDomainParam(event, query.domain) }) }
 })

@@ -112,6 +112,7 @@ export const clicks = sqliteTable('clicks', {
   knownIpId: integer('known_ip_id'),
   knownIpLabel: text('known_ip_label'),
   knownIpExclude: integer('known_ip_exclude', { mode: 'boolean' }).notNull().default(false),
+  host: text(), // request hostname the click arrived on (null for clicks logged before multi-domain)
 }, table => [
   index('clicks_ts_idx').on(table.ts),
   index('clicks_slug_ts_idx').on(table.slug, table.ts),

@@ -49,5 +49,5 @@ export default eventHandler(async (event) => {
   if (!query.q && !query.url)
     return []
 
-  return await searchLinks(event, query)
+  return await searchLinks(event, { ...query, domain: resolveDomainParam(event, query.domain) })
 })

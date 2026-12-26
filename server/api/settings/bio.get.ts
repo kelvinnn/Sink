@@ -1,4 +1,5 @@
 import { BioPageSchema } from '#shared/schemas/settings'
+import { findDomain } from '#shared/utils/domains'
 
 defineRouteMeta({
   openAPI: {
@@ -8,6 +9,8 @@ defineRouteMeta({
 })
 
 export default eventHandler(async (event) => {
-  const setting = await getSetting(event, 'bio', BioPageSchema)
-  return { page: setting.value, configured: setting.configured, updatedAt: setting.updatedAt, updatedBy: setting.updatedBy, home: !!useRuntimeConfig(event).bioHome }
+  // Fork: one links page per configured domain (`?domain=`).
+  const domain = settingsDomain(event)
+  const setting = await getSetting(event, domainSettingKey('bio', domain), BioPageSchema)
+  return { page: setting.value, configured: setting.configured, updatedAt: setting.updatedAt, updatedBy: setting.updatedBy, home: !!findDomain(getDomainConfig(event), domain)?.bioHome }
 })

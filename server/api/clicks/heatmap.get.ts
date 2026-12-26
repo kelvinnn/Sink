@@ -19,6 +19,6 @@ export default eventHandler(async (event) => {
     hour: sql<number>`${hour}`,
     clicks: sql<number>`count(*)`,
     visitors: sql<number>`count(distinct ${clicks.visitorId})`,
-  }).from(clicks).where(clickConditions(filter, { searchIp: admin })).groupBy(weekday, hour)
+  }).from(clicks).where(clickConditions(filter, { searchIp: admin, ...clickDomainScope(event, filter) })).groupBy(weekday, hour)
   return { data: rows }
 })

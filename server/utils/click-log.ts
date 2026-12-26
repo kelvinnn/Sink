@@ -6,6 +6,7 @@ import { CLIs, Crawlers, Emails, ExtraDevices, Fetchers, InApps } from 'ua-parse
 import { parseURL } from 'ufo'
 import { detectTrigger } from '#shared/utils/click-trigger'
 import { expandIpv6, ipInRange, ipv4ToInt } from '#shared/utils/ip'
+import { normalizeDomain } from '#shared/utils/link-key'
 import { clicks, knownIps } from '../database/schema'
 
 // Fork: per-click log with raw request data (NUXT_CLICK_LOG=true).
@@ -241,6 +242,7 @@ export function logClick(event: H3Event, link: Link, destination: string, served
       knownIpId: null as number | null,
       knownIpLabel: null as string | null,
       knownIpExclude: false,
+      host: normalizeDomain(getRequestHost(event)),
     }
 
     const db = drizzle(event.context.cloudflare.env.DB)
