@@ -25,6 +25,7 @@ const [TriggerTemplate, TriggerComponent] = createReusableTemplate()
 const [FilterTemplate, FilterComponent] = createReusableTemplate()
 
 const isDesktop = useMediaQuery('(min-width: 640px)')
+const slugLabel = useSlugLabel()
 const { height: visualViewportHeight } = useWindowSize({ type: 'visual' })
 
 const links = ref<FilterLink[]>([])
@@ -161,7 +162,7 @@ else {
           text-foreground
         ` : `text-muted-foreground`"
       >
-        {{ selectedLinks.length ? selectedLinks.join(', ') : $t('dashboard.filter_placeholder') }}
+        {{ selectedLinks.length ? selectedLinks.map(slugLabel).join(', ') : $t('dashboard.filter_placeholder') }}
       </div>
       <ChevronsUpDown aria-hidden="true" class="ml-2 size-4 shrink-0 opacity-50" />
     </Button>
@@ -208,7 +209,7 @@ else {
             {{ $t('dashboard.selected_count', { count: selectedLinks.length }) }}
           </span>
           <span aria-hidden="true">·</span>
-          <span class="min-w-0 truncate">{{ selectedLinks.join(', ') }}</span>
+          <span class="min-w-0 truncate">{{ selectedLinks.map(slugLabel).join(', ') }}</span>
         </p>
         <Button type="button" variant="ghost" size="sm" @click="clearSelectedLinks">
           {{ $t('dashboard.clear_selection') }}
@@ -287,7 +288,7 @@ else {
                   aria-hidden="true"
                 />
               </CommandShortcut>
-              <span class="min-w-0 flex-1 truncate">{{ link.slug }}</span>
+              <span class="min-w-0 flex-1 truncate">{{ slugLabel(link.slug) }}</span>
             </CommandItem>
           </VList>
         </CommandGroup>

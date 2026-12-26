@@ -12,6 +12,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const slugLabel = useSlugLabel()
 const linksStore = useDashboardLinksStore()
 const linksSearchStore = useDashboardLinksSearchStore()
 const deleting = shallowRef(false)
@@ -75,9 +76,9 @@ function handleCloseAutoFocus(event: Event) {
       @escape-key-down="handleEscapeKeyDown"
     >
       <AlertDialogHeader>
-        <AlertDialogTitle>{{ $t('links.dialogs.delete.title', { slug: link.slug }) }}</AlertDialogTitle>
+        <AlertDialogTitle>{{ $t('links.dialogs.delete.title', { slug: slugLabel(link.slug) }) }}</AlertDialogTitle>
         <AlertDialogDescription>
-          {{ $t('links.dialogs.delete.description', { slug: link.slug }) }}
+          {{ $t('links.dialogs.delete.description', { slug: slugLabel(link.slug) }) }}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>

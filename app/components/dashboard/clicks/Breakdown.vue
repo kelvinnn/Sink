@@ -2,13 +2,18 @@
 import type { ClickDimension } from '#shared/schemas/click'
 
 const { canSeeIps } = useDashboardSession()
+const { multi } = useDomains()
 const allGroups: ClickDimension[][] = [
   ['slug', 'trigger', 'tags', 'source', 'refererHost', 'inApp', 'served'],
   ['asOrg', 'networkType', 'ip', 'visitorId', 'knownIpLabel', 'botReason'],
   ['deviceType', 'os', 'browser', 'language', 'country', 'city', 'postalCode', 'day', 'hour', 'weekday'],
 ]
-// IP and visitor breakdowns are admin-only.
-const groups = computed(() => allGroups.map(group => group.filter(dimension => canSeeIps.value || !['ip', 'visitorId'].includes(dimension))))
+// IP and visitor breakdowns are admin-only; domain and host only matter with several domains.
+const groups = computed(() => allGroups
+  .map(group => multi.value
+    ? group.flatMap((dimension): ClickDimension[] => dimension === 'slug' ? [dimension, 'domain', 'host'] : [dimension])
+    : group)
+  .map(group => group.filter(dimension => canSeeIps.value || !['ip', 'visitorId'].includes(dimension))))
 </script>
 
 <template>

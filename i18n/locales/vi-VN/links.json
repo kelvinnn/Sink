@@ -148,6 +148,7 @@
     "ai_slug_failed": "Tạo slug AI thất bại",
     "ai_og_failed": "Không thể tạo AI OpenGraph",
     "ai_og_success": "Tạo AI OpenGraph thành công",
-    "destination_warning": "Saved, but the destination is not on the allow-list"
+    "destination_warning": "Saved, but the destination is not on the allow-list",
+    "domains_error_title": "Lỗi cấu hình tên miền"
   }
 }

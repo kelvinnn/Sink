@@ -148,6 +148,7 @@
     "ai_slug_failed": "Échec de la génération du slug IA",
     "ai_og_failed": "Échec de la génération de l'OpenGraph IA",
     "ai_og_success": "OpenGraph IA généré avec succès",
-    "destination_warning": "Saved, but the destination is not on the allow-list"
+    "destination_warning": "Saved, but the destination is not on the allow-list",
+    "domains_error_title": "Erreur de configuration des domaines"
   }
 }

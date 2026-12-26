@@ -9,6 +9,15 @@ export interface DashboardSession {
   can: { edit: boolean, admin: boolean, seeIps: boolean }
   clickLog: boolean
   shortLinkOrigin: string | null
+  // Fork: configured short-link domains, the default one first (see composables/domains.ts).
+  domains?: DashboardDomain[]
+  domainsError?: string | null
+}
+
+export interface DashboardDomain {
+  domain: string
+  origin: string
+  default: boolean
 }
 
 export function useDashboardSession() {

@@ -10,6 +10,7 @@ const route = useRoute()
 const router = useRouter()
 const slug = computed(() => parseDashboardSlug(route.query.slug))
 const linksStore = useDashboardLinksStore()
+const slugLabel = useSlugLabel()
 useDashboardAnalysisRouteState({ detail: true })
 
 const link = shallowRef<Link | null>(null)
@@ -83,7 +84,7 @@ linksStore.onLinkUpdate(({ link: updatedLink, type }) => {
 <template>
   <main class="space-y-6">
     <h1 class="sr-only">
-      {{ link?.slug ? `${$t('links.group_title')}: ${link.slug}` : $t('links.group_title') }}
+      {{ link?.slug ? `${$t('links.group_title')}: ${slugLabel(link.slug)}` : $t('links.group_title') }}
     </h1>
     <Teleport to="#dashboard-header-actions" defer>
       <DashboardDatePicker />

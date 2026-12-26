@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertCircle, Database, Loader } from '@lucide/vue'
+import { AlertCircle, Database, Loader, TriangleAlert } from '@lucide/vue'
 
 definePageMeta({
   layout: 'dashboard',
@@ -8,6 +8,8 @@ definePageMeta({
 const migration = useLinkMigration()
 const linksStore = useDashboardLinksStore()
 useDashboardLinksRouteState()
+// Fork: the server reports a broken domain configuration to admins.
+const { session } = useDashboardSession()
 
 onMounted(() => {
   migration.autoMigration()
@@ -24,6 +26,14 @@ onMounted(() => {
         <DashboardLinksSearchDialog />
         <DashboardLinksEditorModal />
       </Teleport>
+
+      <Alert v-if="session?.domainsError" variant="destructive">
+        <TriangleAlert aria-hidden="true" />
+        <AlertTitle>{{ $t('links.domains_error_title') }}</AlertTitle>
+        <AlertDescription class="wrap-break-word">
+          {{ session.domainsError }}
+        </AlertDescription>
+      </Alert>
 
       <DashboardLinksFilters />
       <TabsContent value="active">

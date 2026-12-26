@@ -2,8 +2,10 @@
 withDefaults(defineProps<{
   data: string
   image?: string
+  domain?: string
 }>(), {
   image: '',
+  domain: undefined,
 })
 
 const emit = defineEmits<{
@@ -19,6 +21,6 @@ const open = defineModel<boolean>('open', { default: false })
     :title="$t('links.download_qr_code')"
     @close-auto-focus="emit('closeAutoFocus', $event)"
   >
-    <DashboardLinksQRCode :data="data" :image="image" />
+    <DashboardLinksQRCode :data="data" :image="image" :domain="domain" />
   </ResponsiveModal>
 </template>

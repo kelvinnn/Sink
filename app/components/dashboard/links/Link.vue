@@ -91,14 +91,19 @@ const counterErrorIds = inject(LINKS_COUNTER_ERROR_IDS_KEY)
 const retryCounters = inject(RETRY_LINK_COUNTERS_KEY)
 const countersError = computed(() => counterErrorIds?.value.has(props.link.id) ?? false)
 
-const { origin, host } = useShortLinkBase() // Fork: short links may live on another hostname than the dashboard
+// Fork: each link lives on its own domain
+const { multi, linkAddress, linkDomain, domainParam } = useDomains()
+const slugLabel = useSlugLabel()
+const address = computed(() => linkAddress(props.link.slug))
+const displayName = computed(() => slugLabel(props.link.slug))
+const qrDomain = computed(() => domainParam(linkDomain(props.link.slug)))
 
 function getLinkHost(url: string): string | undefined {
   const { host } = parseURL(url)
   return host
 }
 
-const shortLink = computed(() => `${origin.value}/${props.link.slug}`)
+const shortLink = computed(() => address.value.url)
 const linkIcon = computed(() => `https://unavatar.webp.se/${getLinkHost(props.link.url)}?fallback=https://sink.cool/icon.png`)
 const isExpired = computed(() => Boolean(props.link.expiration && props.link.expiration <= Math.floor(Date.now() / 1000)))
 const noteText = computed(() => props.link.comment?.trim() ?? '')
@@ -129,13 +134,13 @@ function copyLink() {
           <Avatar>
             <AvatarImage
               :src="linkIcon"
-              :alt="link.slug"
+              :alt="displayName"
               loading="lazy"
             />
             <AvatarFallback>
               <img
                 src="/icon.png"
-                :alt="link.slug"
+                :alt="displayName"
                 loading="lazy"
               >
             </AvatarFallback>
@@ -158,13 +163,13 @@ function copyLink() {
                       "
                       :to="getDashboardLinkDetailLocation(link.slug)"
                     >
-                      <span class="sm:hidden">{{ link.slug }}</span>
+                      <span class="sm:hidden">{{ multi ? address.label : address.path }}</span>
                       <span
                         class="
                           hidden
                           sm:inline
                         "
-                      >{{ host }}/{{ link.slug }}</span>
+                      >{{ address.label }}</span>
                     </NuxtLink>
                   </TooltipTrigger>
                   <TooltipContent class="max-w-[90svw] break-all">
@@ -182,13 +187,13 @@ function copyLink() {
                 "
                 :to="getDashboardLinkDetailLocation(link.slug)"
               >
-                <span class="sm:hidden">{{ link.slug }}</span>
+                <span class="sm:hidden">{{ multi ? address.label : address.path }}</span>
                 <span
                   class="
                     hidden
                     sm:inline
                   "
-                >{{ host }}/{{ link.slug }}</span>
+                >{{ address.label }}</span>
               </NuxtLink>
               <span
                 v-if="link.unsafe"
@@ -255,6 +260,7 @@ function copyLink() {
               <DashboardLinksQRCode
                 :data="shortLink"
                 :image="linkIcon"
+                :domain="qrDomain"
               />
             </PopoverContent>
           </Popover>
@@ -388,7 +394,7 @@ function copyLink() {
                 type="button"
                 variant="link"
                 class="h-5 px-0 text-xs text-destructive"
-                :aria-label="$t('links.stats.retry', { slug: link.slug })"
+                :aria-label="$t('links.stats.retry', { slug: displayName })"
                 @click="retryCounters?.(link.id)"
               >
                 {{ $t('common.try_again') }}
@@ -450,6 +456,7 @@ function copyLink() {
       v-model:open="qrDialogOpen"
       :data="shortLink"
       :image="linkIcon"
+      :domain="qrDomain"
       @close-auto-focus="handleDialogCloseAutoFocus"
     />
     <DashboardLinksEditorModal

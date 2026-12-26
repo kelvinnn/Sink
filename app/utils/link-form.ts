@@ -1,5 +1,7 @@
 import type { DashboardLink, DashboardLinkFormData } from '@/types/dashboard-links'
 import { isMaskedLinkPassword } from '#shared/utils/link-password'
+// Relative on purpose: unit tests load this file without the `#shared` alias.
+import { makeLinkKey, splitLinkKey } from '../../shared/utils/link-key'
 import { date2unix, unix2date } from './time'
 
 export type LinkUrlValidationError
@@ -25,9 +27,12 @@ export function getLinkUrlValidationError(
 }
 
 export function createLinkFormInitialValues(link: Partial<DashboardLink>): DashboardLinkFormData {
+  // Fork: the slug field holds only the path; the domain is kept beside it.
+  const { domain, path } = splitLinkKey(link.slug ?? '')
   return {
     url: link.url ?? '',
-    slug: link.slug ?? '',
+    slug: path,
+    domain: domain ?? undefined,
     comment: link.comment ?? '',
     tags: link.tags ?? [],
     expiration: link.expiration ? unix2date(link.expiration) : undefined,
@@ -60,7 +65,9 @@ export function normalizeLinkFormSubmitPayload(value: DashboardLinkFormData, isE
 
   return {
     url: value.url,
-    slug: value.slug,
+    // Fork: an existing link is identified by its full name; a new one sends the domain apart.
+    slug: isEdit ? makeLinkKey(value.domain, value.slug) : value.slug,
+    domain: isEdit ? undefined : value.domain || undefined,
     comment: value.comment || undefined,
     tags: value.tags,
     expiration: value.expiration ? date2unix(value.expiration, 'end') : undefined,

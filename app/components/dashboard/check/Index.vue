@@ -6,6 +6,7 @@ import { toErrorMessage } from '#shared/utils/error'
 import { createExportFilename } from '#shared/utils/export-file'
 
 const { t } = useI18n()
+const { multi, linkAddress } = useDomains()
 const {
   hasLinks,
   totalCount,
@@ -104,7 +105,7 @@ function exportResults() {
 
   const header = ['slug', 'url', 'status', 'result', 'error', 'duration', 'checkedAt', 'detailUrl']
   const body = rows.map(result => [
-    result.slug,
+    multi.value ? linkAddress(result.slug).label : result.slug,
     result.url,
     result.status,
     resultText(result),

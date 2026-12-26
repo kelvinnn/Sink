@@ -10,13 +10,16 @@ const props = withDefaults(defineProps<{
   image?: string
   // Fork: preview a style that is not saved yet (QR style settings page).
   qrStyle?: QrStyle
+  // Fork: non-default domain whose saved style applies.
+  domain?: string
 }>(), {
   image: '',
+  domain: undefined,
   qrStyle: undefined,
 })
 
 // Fork: codes use the admin's default style once one is saved; until then, upstream's look and colour picker.
-const { state: savedStyle, load: loadStyle } = useQrStyle()
+const { state: savedStyle, load: loadStyle } = useQrStyle(() => props.domain)
 const { isAdmin } = useDashboardSession()
 const color = ref('#000000')
 const configured = computed(() => !!props.qrStyle || !!savedStyle.value?.configured)
@@ -35,6 +38,11 @@ const qrCodeEl = useTemplateRef<HTMLElement>('qrCodeEl')
 watch([style, encoded, () => props.image], () => {
   qrCode.update(qrStylingOptions(style.value, { data: encoded.value, image: props.image, size: 256 }))
 }, { deep: true })
+
+watch(() => props.domain, () => {
+  if (!props.qrStyle)
+    void loadStyle()
+})
 
 function downloadQRCode(extension: 'png' | 'svg') {
   const slug = props.data.replace(/^https?:\/\/[^/]+\/?/, '').replace(/[^\w.-]+/g, '_') || 'home'

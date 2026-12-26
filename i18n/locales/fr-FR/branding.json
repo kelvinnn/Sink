@@ -62,6 +62,8 @@
       "description": "A branded page of your short links, like a \"link in bio\". Every button is a short link, so clicks are logged and tracking tags fire.",
       "home_off": "The home page still redirects as before. To show this page on the home page instead, set NUXT_BIO_HOME=true on the Worker.",
       "home_on": "NUXT_BIO_HOME is on: when the page is enabled it is also shown on the home page.",
+      "domain_home_off": "La page d’accueil de ce domaine n’affiche pas cette page. Pour l’y afficher, définissez \"bioHome\": true pour ce domaine dans NUXT_DOMAINS.",
+      "domain_home_on": "La page d’accueil de ce domaine est configurée pour afficher cette page : lorsqu’elle est activée, elle y est également affichée.",
       "saved": "Links page saved",
       "save_failed": "Could not save the links page",
       "save": "Save links page",

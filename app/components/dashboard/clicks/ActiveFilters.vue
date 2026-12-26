@@ -5,6 +5,7 @@ import { useDebounceFn } from '@vueuse/core'
 
 const store = useDashboardClicksStore()
 const search = shallowRef(store.filters.q ?? '')
+const { multi, linkAddress } = useDomains()
 
 const applySearch = useDebounceFn((value: string) => {
   store.setFilter('q', value.trim() || undefined)
@@ -19,7 +20,11 @@ watch(() => store.filters.q, (value) => {
 
 const chips = computed(() => Object.entries(store.filters)
   .filter(([key]) => key !== 'q')
-  .map(([key, value]) => ({ key: key as ClickDimension, value: value! })))
+  .map(([key, value]) => ({
+    key: key as ClickDimension,
+    value: value!,
+    label: key === 'slug' && multi.value ? linkAddress(value!).label : value!,
+  })))
 </script>
 
 <template>
@@ -41,7 +46,7 @@ const chips = computed(() => Object.entries(store.filters)
         v-for="chip in chips" :key="chip.key" variant="secondary" class="gap-1"
       >
         <span class="text-muted-foreground">{{ $t(`clicks.dimensions.${chip.key}`) }}</span>
-        <span class="max-w-60 truncate" :title="chip.value">{{ chip.value }}</span>
+        <span class="max-w-60 truncate" :title="chip.label">{{ chip.label }}</span>
         <button
           type="button"
           class="

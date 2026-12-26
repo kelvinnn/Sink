@@ -10,6 +10,8 @@ import { renderBioPage } from '#shared/utils/bio-page'
 
 const props = defineProps<{
   initial: BioPage
+  /** Name of a domain other than the default one; empty for the default domain. */
+  domain?: string
 }>()
 
 const emit = defineEmits<{
@@ -17,13 +19,19 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { origin } = useShortLinkBase()
+const { origin: shortLinkOrigin } = useShortLinkBase()
+const { multi, findDomain } = useDomains()
+const origin = computed(() => (multi.value ? findDomain(props.domain)?.origin : undefined) ?? shortLinkOrigin.value)
 
 const form = useForm({
   defaultValues: structuredClone(toRaw(props.initial)) as BioPage,
   onSubmit: async ({ value }) => {
     try {
-      await useAPI('/api/settings/bio', { method: 'POST', body: BioPageSchema.parse(value) })
+      await useAPI('/api/settings/bio', {
+        method: 'POST',
+        body: BioPageSchema.parse(value),
+        query: props.domain ? { domain: props.domain } : undefined,
+      })
       toast.success(t('branding.bio.saved'))
       emit('saved')
     }

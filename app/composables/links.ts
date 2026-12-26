@@ -10,10 +10,23 @@ export interface LinkUpdateEvent {
   type: LinkUpdateType
 }
 
+/** Fork: how a slug is shown to people: unchanged with one domain, `host/slug` with several. */
+export function useSlugLabel() {
+  const { multi, linkAddress } = useDomains()
+  return (slug: string): string => multi.value ? linkAddress(slug).label : slug
+}
+
 export const useDashboardLinksStore = defineStore('dashboard-links', () => {
   const sortBy = ref<DashboardLinkSort>('newest')
   const status = ref<DashboardLinkStatus>('active')
   const tag = ref<string>()
+  // Fork: domain filter of the list and search; undefined = all domains.
+  const domain = ref<string>()
+  const { linkDomain } = useDomains()
+
+  function matchesDomain(slug: string): boolean {
+    return !domain.value || linkDomain(slug) === domain.value
+  }
 
   const showLinkEditor = ref(false)
   const editingLink = ref<Record<string, unknown> | null>(null)
@@ -44,12 +57,15 @@ export const useDashboardLinksStore = defineStore('dashboard-links', () => {
     sortBy.value = state.sort
     status.value = state.status
     tag.value = state.tag
+    domain.value = state.domain
   }
 
   return {
     sortBy,
     status,
     tag,
+    domain,
+    matchesDomain,
     showLinkEditor,
     editingLink,
     openLinkEditor,

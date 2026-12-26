@@ -39,6 +39,7 @@ export interface ClickRow {
   visitorId: string | null
   newVisitor: boolean | null
   isBot: boolean
+  host: string | null
   botReason: string | null
   knownIpLabel: string | null
   knownIpExclude: boolean
@@ -116,12 +117,16 @@ export function useDashboardClicksRouteState() {
   const route = useRoute()
   const router = useRouter()
   const store = useDashboardClicksStore()
+  const { multi } = useDomains()
 
   function fromRoute() {
     const query = route.query
     const pick = (key: string) => (typeof query[key] === 'string' && query[key] ? query[key] as string : undefined)
     const filters: Partial<Record<ClickDimension | 'q', string>> = {}
     for (const key of ROUTE_FILTER_KEYS) {
+      // Domain filters only exist when several domains are configured.
+      if (!multi.value && (key === 'domain' || key === 'host'))
+        continue
       const value = pick(key)
       if (value)
         filters[key] = value

@@ -81,6 +81,10 @@
       "last_6h": "6 giờ qua",
       "last_12h": "12 giờ qua",
       "last_24h": "24 giờ qua"
+    },
+    "domain": {
+      "label": "Tên miền",
+      "all": "Tất cả tên miền"
     }
   }
 }

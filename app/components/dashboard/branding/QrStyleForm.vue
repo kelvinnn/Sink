@@ -18,6 +18,8 @@ import {
 const props = defineProps<{
   initial: QrStyle
   previewData: string
+  /** Name of a domain other than the default one; empty for the default domain. */
+  domain?: string
 }>()
 
 const emit = defineEmits<{
@@ -25,7 +27,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { save } = useQrStyle()
+const { save } = useQrStyle(props.domain)
 
 const form = useForm({
   defaultValues: { ...props.initial } as QrStyle,

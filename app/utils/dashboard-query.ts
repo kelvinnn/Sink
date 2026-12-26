@@ -1,3 +1,6 @@
+// Relative on purpose: unit tests load this file without the `#shared` alias.
+import { linkKeyRegex } from '../../shared/utils/link-key'
+
 export type DashboardQueryValue = string | null | (string | null)[] | undefined
 export type DashboardQuery = Record<string, DashboardQueryValue>
 export type DashboardQueryOutput = Record<string, string | string[]>
@@ -52,6 +55,8 @@ export interface LinksQueryState {
   status: DashboardLinkStatusQuery
   sort: DashboardLinkSort
   tag?: string
+  /** Fork: a configured domain name; absent = all domains. */
+  domain?: string
 }
 
 export interface DashboardSlugFilters {
@@ -68,7 +73,8 @@ const DEFAULT_ANALYSIS_PRESET: AnalysisDatePreset = 'last-7d'
 const DEFAULT_REALTIME_WINDOW: RealtimeWindow = 'last-1h'
 const DEFAULT_LINK_STATUS: DashboardLinkStatusQuery = 'active'
 const DEFAULT_LINK_SORT: DashboardLinkSort = 'newest'
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i
+// Fork: the app's slug pattern (app/app.config.ts), optionally behind `@<domain>/`.
+const SLUG_PATTERN = linkKeyRegex(/^[a-z0-9]+(?:[-._/]+[a-z0-9]+)*$/i)
 
 function firstQueryValue(value: DashboardQueryValue): string | undefined {
   const candidate = Array.isArray(value) ? value[0] : value
@@ -174,12 +180,14 @@ export function serializeRealtimeQuery(state: RealtimeQueryState): DashboardQuer
   return query
 }
 
-export function parseLinksQuery(query: DashboardQuery): LinksQueryState {
+export function parseLinksQuery(query: DashboardQuery, domains: readonly string[] = []): LinksQueryState {
+  const domain = firstQueryValue(query.domain)?.trim().toLowerCase()
   const tag = firstQueryValue(query.tag)?.trim().toLowerCase()
   return {
     status: enumValue(query.status, LINK_STATUSES) ?? DEFAULT_LINK_STATUS,
     sort: enumValue(query.sort, LINK_SORTS) ?? DEFAULT_LINK_SORT,
     tag: tag && tag.length <= 32 ? tag : undefined,
+    domain: domain && domains.includes(domain) ? domain : undefined,
   }
 }
 
@@ -191,6 +199,8 @@ export function serializeLinksQuery(state: LinksQueryState): DashboardQueryOutpu
     query.sort = state.sort
   if (state.tag)
     query.tag = state.tag
+  if (state.domain)
+    query.domain = state.domain
   return query
 }
 

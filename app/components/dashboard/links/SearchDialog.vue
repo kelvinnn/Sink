@@ -15,6 +15,7 @@ const isDesktop = useMediaQuery('(min-width: 640px)')
 const { height: visualViewportHeight } = useWindowSize({ type: 'visual' })
 
 const router = useRouter()
+const slugLabel = useSlugLabel()
 const linksStore = useDashboardLinksStore()
 const linksSearchStore = useDashboardLinksSearchStore()
 const { error, links, requestStatus } = storeToRefs(linksSearchStore)
@@ -82,7 +83,7 @@ function hiddenTagCount(link: DashboardLinkSearchItem) {
   return Math.max(0, (link.tags?.length ?? 0) - 3)
 }
 
-watch([searchTerm, () => linksStore.status, () => linksStore.tag], ([query]) => {
+watch([searchTerm, () => linksStore.status, () => linksStore.tag, () => linksStore.domain], ([query]) => {
   linksSearchStore.invalidateSearch(query)
   if (!isOpen.value || !query.trim())
     return
@@ -221,7 +222,7 @@ watch([searchTerm, () => linksStore.status, () => linksStore.tag], ([query]) => 
             <div class="min-w-0 flex-1 space-y-1 text-left">
               <div class="flex min-w-0 items-baseline gap-2">
                 <div class="min-w-0 flex-1 truncate text-sm font-medium">
-                  {{ link.slug }}
+                  {{ slugLabel(link.slug) }}
                 </div>
                 <div
                   v-if="link.comment"

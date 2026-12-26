@@ -81,6 +81,8 @@
       "knownIpLabel": "Known IP",
       "botReason": "Bot reason",
       "language": "Language",
+      "domain": "Tên miền",
+      "host": "Tên máy chủ",
       "hour": "Hour",
       "weekday": "Weekday",
       "day": "Day"

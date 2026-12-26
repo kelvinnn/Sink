@@ -81,6 +81,10 @@
       "last_6h": "Ultime 6 ore",
       "last_12h": "Ultime 12 ore",
       "last_24h": "Ultime 24 ore"
+    },
+    "domain": {
+      "label": "Dominio",
+      "all": "Tutti i domini"
     }
   }
 }

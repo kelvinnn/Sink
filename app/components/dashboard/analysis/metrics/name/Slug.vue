@@ -4,6 +4,7 @@ const props = defineProps<{
 }>()
 
 const route = useRoute()
+const slugLabel = useSlugLabel()
 const detailLocation = computed(() => props.name
   ? getDashboardLinkDetailLocation(props.name, route.query)
   : { path: route.path, query: route.query })
@@ -14,6 +15,6 @@ const detailLocation = computed(() => props.name
     :to="detailLocation"
     class="inline-flex w-full min-w-0 items-start justify-start"
   >
-    <span class="w-full break-all">{{ name }}</span>
+    <span class="w-full break-all">{{ name ? slugLabel(name) : name }}</span>
   </NuxtLink>
 </template>

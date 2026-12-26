@@ -4,6 +4,7 @@ import type { ClickRow } from '@/composables/clicks'
 
 const store = useDashboardClicksStore()
 const { canSeeIps } = useDashboardSession()
+const { multi, linkAddress } = useDomains()
 const rows = ref<ClickRow[]>([])
 const cursor = shallowRef<number | null>(null)
 const loading = shallowRef(false)
@@ -45,6 +46,11 @@ function filterBy(key: ClickDimension, value: string | null) {
     store.setFilter(key, value)
 }
 
+function linkTitle(row: ClickRow) {
+  const destination = row.destination || ''
+  return multi.value ? [linkAddress(row.slug).label, destination].filter(Boolean).join(' · ') : destination
+}
+
 function device(row: ClickRow) {
   return [row.deviceType, row.os, row.browser].filter(Boolean).join(' · ')
 }
@@ -64,14 +70,20 @@ function location(row: ClickRow) {
         <AlertTitle>{{ $t('clicks.table.error') }}</AlertTitle>
       </Alert>
       <div class="overflow-x-auto">
-        <Table class="min-w-7xl table-fixed text-xs">
+        <Table
+          class="table-fixed text-xs"
+          :class="multi ? 'min-w-[100rem]' : 'min-w-7xl'"
+        >
           <TableHeader>
             <TableRow>
               <TableHead class="w-32">
                 {{ $t('clicks.table.time') }}
               </TableHead>
-              <TableHead class="w-36">
+              <TableHead :class="multi ? 'w-52' : 'w-36'">
                 {{ $t('clicks.table.link') }}
+              </TableHead>
+              <TableHead v-if="multi" class="w-40">
+                {{ $t('clicks.dimensions.host') }}
               </TableHead>
               <TableHead v-if="canSeeIps" class="w-44">
                 {{ $t('clicks.table.ip') }}
@@ -97,7 +109,7 @@ function location(row: ClickRow) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            <TableEmpty v-if="!loading && !error && rows.length === 0" :colspan="canSeeIps ? 9 : 8">
+            <TableEmpty v-if="!loading && !error && rows.length === 0" :colspan="(canSeeIps ? 9 : 8) + (multi ? 1 : 0)">
               {{ $t('clicks.table.empty') }}
             </TableEmpty>
             <TableRow v-for="row in rows" :key="row.id" :title="row.ua || ''">
@@ -109,10 +121,21 @@ function location(row: ClickRow) {
                   type="button" class="
                     truncate text-left
                     hover:underline
-                  " :title="row.destination || ''" @click="filterBy('slug', row.slug)"
+                  " :class="{ 'block w-full': multi }" :title="linkTitle(row)" @click="filterBy('slug', row.slug)"
                 >
-                  {{ row.slug }}
+                  {{ multi ? linkAddress(row.slug).label : row.slug }}
                 </button>
+              </TableCell>
+              <TableCell v-if="multi">
+                <button
+                  v-if="row.host" type="button" class="
+                    block w-full truncate text-left
+                    hover:underline
+                  " :title="row.host" @click="filterBy('host', row.host)"
+                >
+                  {{ row.host }}
+                </button>
+                <span v-else class="text-muted-foreground">-</span>
               </TableCell>
               <TableCell v-if="canSeeIps" class="font-mono">
                 <button

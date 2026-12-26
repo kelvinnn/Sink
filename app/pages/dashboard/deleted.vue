@@ -19,10 +19,15 @@ interface DeletedLink {
 
 const { t } = useI18n()
 const { canEdit } = useDashboardSession()
+const { multi, linkAddress } = useDomains()
 const items = ref<DeletedLink[]>([])
 const loading = shallowRef(true)
 const restoring = shallowRef<number | null>(null)
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+function linkName(item: DeletedLink): string {
+  return multi.value ? linkAddress(item.slug).label : item.slug
+}
 
 async function load() {
   loading.value = true
@@ -84,8 +89,8 @@ onMounted(load)
               {{ $t('admin.deleted.empty') }}
             </TableEmpty>
             <TableRow v-for="item in items" :key="item.activityId">
-              <TableCell class="truncate font-medium" :title="item.slug">
-                {{ item.slug }}
+              <TableCell class="truncate font-medium" :title="linkName(item)">
+                {{ linkName(item) }}
               </TableCell>
               <TableCell class="truncate text-muted-foreground" :title="item.link?.url || ''">
                 {{ item.link?.url || '-' }}

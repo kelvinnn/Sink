@@ -81,6 +81,8 @@
       "knownIpLabel": "Known IP",
       "botReason": "Bot reason",
       "language": "Language",
+      "domain": "도메인",
+      "host": "호스트 이름",
       "hour": "Hour",
       "weekday": "Weekday",
       "day": "Day"

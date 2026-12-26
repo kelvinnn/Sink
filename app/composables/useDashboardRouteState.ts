@@ -121,6 +121,7 @@ export function useDashboardLinksRouteState() {
   const route = useRoute()
   const router = useRouter()
   const store = useDashboardLinksStore()
+  const { domains, multi } = useDomains()
   const routePath = '/dashboard/links'
   let applyingRoute = false
 
@@ -129,6 +130,7 @@ export function useDashboardLinksRouteState() {
       status: store.status,
       sort: store.sortBy,
       tag: store.tag,
+      domain: store.domain,
     })
   }
 
@@ -139,7 +141,8 @@ export function useDashboardLinksRouteState() {
         return
 
       applyingRoute = true
-      store.applyRouteState(parseLinksQuery(query))
+      // Fork: with one domain there is no domain filter, so `?domain=` is dropped.
+      store.applyRouteState(parseLinksQuery(query, multi.value ? domains.value.map(item => item.domain) : []))
       applyingRoute = false
 
       const canonicalQuery = currentQuery()
@@ -150,7 +153,7 @@ export function useDashboardLinksRouteState() {
   )
 
   watch(
-    [() => store.status, () => store.sortBy, () => store.tag],
+    [() => store.status, () => store.sortBy, () => store.tag, () => store.domain],
     () => {
       if (applyingRoute || route.path !== routePath)
         return

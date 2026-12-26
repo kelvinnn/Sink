@@ -23,6 +23,7 @@ interface ActivityEntry {
 }
 
 const { t } = useI18n()
+const { multi, linkAddress } = useDomains()
 const entries = ref<ActivityEntry[]>([])
 const cursor = shallowRef<number | null>(null)
 const loading = shallowRef(false)
@@ -90,10 +91,22 @@ async function baseline() {
   }
 }
 
+/** Link entries carry the link's full name; show `host/slug` when several domains are configured. */
+function linkName(name: string): string {
+  return multi.value ? linkAddress(name).label : name
+}
+
+function targetName(entry: ActivityEntry): string {
+  const label = entry.targetLabel || ''
+  return label && entry.targetType === 'link' ? linkName(label) : label
+}
+
 function details(entry: ActivityEntry): string {
   if (entry.before && entry.after) {
     const changes = snapshotDiff(entry.before, entry.after)
-    return changes.length ? changes.map(change => `${change.key}: ${change.from} → ${change.to}`).join('\n') : t('admin.history.no_changes')
+    // A renamed link's slug change holds full names too.
+    const show = (key: string, value: string) => key === 'slug' && entry.targetType === 'link' && value !== '—' ? linkName(value) : value
+    return changes.length ? changes.map(change => `${change.key}: ${show(change.key, change.from)} → ${show(change.key, change.to)}`).join('\n') : t('admin.history.no_changes')
   }
   const snapshot = entry.after ?? entry.before
   return [snapshot?.url ?? (snapshot ? JSON.stringify(snapshot) : ''), entry.note].filter(Boolean).join('\n')
@@ -187,11 +200,11 @@ function details(entry: ActivityEntry): string {
                       hover:underline
                     "
                     :to="getDashboardLinkDetailUrl(entry.targetLabel)"
-                    :title="entry.targetLabel"
+                    :title="targetName(entry)"
                   >
-                    {{ entry.targetLabel }}
+                    {{ targetName(entry) }}
                   </NuxtLink>
-                  <span v-else class="block truncate" :title="entry.targetLabel || ''">{{ entry.targetLabel || '-' }}</span>
+                  <span v-else class="block truncate" :title="targetName(entry)">{{ targetName(entry) || '-' }}</span>
                 </TableCell>
                 <TableCell>
                   <div

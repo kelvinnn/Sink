@@ -8,11 +8,12 @@ withDefaults(defineProps<{
 })
 
 const analysisStore = useDashboardAnalysisStore()
+const slugLabel = useSlugLabel()
 </script>
 
 <template>
   <h2 v-if="link" class="text-xl/10 font-bold">
-    {{ $t('dashboard.stats', { slug: link.slug }) }}
+    {{ $t('dashboard.stats', { slug: slugLabel(link.slug) }) }}
   </h2>
   <DashboardAnalysisCounters />
   <Tabs v-model="analysisStore.viewMode" default-value="trend">

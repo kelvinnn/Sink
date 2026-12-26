@@ -71,6 +71,8 @@ linksStore.onLinkUpdate(() => void fetchTags())
       "
     >
       <DashboardLinksSort />
+      <!-- Fork: renders only when several domains are configured -->
+      <DashboardDomainSelect v-model="linksStore.domain" allow-all />
       <Select :model-value="linksStore.tag ?? allTagsValue" :disabled="loading" @update:model-value="selectTag">
         <SelectTrigger
           class="

@@ -8,6 +8,7 @@ const props = defineProps<{
 
 const store = useDashboardClicksStore()
 const { t } = useI18n()
+const { multi, linkAddress } = useDomains()
 const rows = ref<ClickBreakdownRow[]>([])
 const loading = shallowRef(true)
 
@@ -46,6 +47,8 @@ function label(value: ClickBreakdownRow['value']) {
     return `${String(value).padStart(2, '0')}:00`
   if (props.dimension === 'trigger')
     return t(`clicks.trigger.${value}`)
+  if (props.dimension === 'slug' && multi.value)
+    return linkAddress(String(value)).label
   return String(value)
 }
 

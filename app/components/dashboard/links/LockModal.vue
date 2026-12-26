@@ -8,6 +8,7 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 const formId = computed(() => `link-lock-form-${props.linkId}`)
 const { refresh } = useLinkMeta()
+const slugLabel = useSlugLabel()
 
 function onLocked() {
   open.value = false
@@ -18,7 +19,7 @@ function onLocked() {
 <template>
   <ResponsiveModal
     v-model:open="open"
-    :title="$t('admin.lock.title', { slug })"
+    :title="$t('admin.lock.title', { slug: slugLabel(slug) })"
     :description="$t('admin.lock.description')"
     content-class="md:max-w-md"
   >

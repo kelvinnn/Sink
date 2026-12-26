@@ -8,6 +8,8 @@ export type DashboardLink = Link & {
 
 export type DashboardLinkFormData = Omit<LinkFormData, 'tags'> & {
   tags: string[]
+  /** Fork: domain of the link when it is not the default one. */
+  domain?: string
 }
 
 export type DashboardLinkSearchItem = LinkSearchItem & {

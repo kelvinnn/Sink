@@ -6,11 +6,17 @@ import { toast } from 'vue-sonner'
 const store = useDashboardClicksStore()
 const { t } = useI18n()
 const { isAdmin } = useDashboardSession()
+const { domains, multi } = useDomains()
 const exporting = shallowRef(false)
 
 const presets: ClickRangePreset[] = ['today', '7d', '30d', '90d', '180d']
 const triStates: ClickTriState[] = ['exclude', 'include', 'only']
 const triggers = ['qr', 'link'] as const
+// Fork: empty = all domains.
+const domain = computed({
+  get: () => store.filters.domain ?? '',
+  set: (value: string) => store.setFilter('domain', value || undefined),
+})
 const trigger = computed({
   get: () => store.filters.trigger ?? '',
   set: (value: string) => store.setFilter('trigger', value || undefined),
@@ -38,6 +44,15 @@ async function exportCsv() {
 
 <template>
   <div class="flex flex-wrap items-center gap-2">
+    <!-- Fork: shown only when several domains are configured; a native select like its neighbours. -->
+    <NativeSelect v-if="multi" v-model="domain" size="sm" :aria-label="$t('dashboard.domain.label')">
+      <NativeSelectOption value="">
+        {{ $t('dashboard.domain.all') }}
+      </NativeSelectOption>
+      <NativeSelectOption v-for="item in domains" :key="item.domain" :value="item.domain">
+        {{ item.domain }}
+      </NativeSelectOption>
+    </NativeSelect>
     <NativeSelect v-model="store.preset" size="sm" :aria-label="$t('clicks.range.label')">
       <NativeSelectOption v-for="preset in presets" :key="preset" :value="preset">
         {{ $t(`clicks.range.${preset}`) }}

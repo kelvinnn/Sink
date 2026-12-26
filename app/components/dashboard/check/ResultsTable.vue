@@ -7,6 +7,12 @@ defineProps<{
   emptyMessage: string
 }>()
 
+const { multi, linkAddress } = useDomains()
+
+function linkName(slug: string): string {
+  return multi.value ? linkAddress(slug).label : slug
+}
+
 function resultLabel(result: LinkCheckResult): string {
   if (result.status === 0)
     return 'check.result.network_error'
@@ -27,7 +33,7 @@ function resultVariant(result: LinkCheckResult): 'default' | 'secondary' | 'dest
     <Table class="min-w-6xl table-fixed">
       <TableHeader>
         <TableRow>
-          <TableHead class="w-40">
+          <TableHead :class="multi ? 'w-60' : 'w-40'">
             {{ $t('check.table.slug') }}
           </TableHead>
           <TableHead class="w-96">
@@ -56,8 +62,8 @@ function resultVariant(result: LinkCheckResult): 'default' | 'secondary' | 'dest
         </TableEmpty>
         <TableRow v-for="(result, index) in results" :key="`${result.slug}-${result.status}-${result.checkedAt}-${index}`">
           <TableCell class="font-medium">
-            <div class="truncate" :title="result.slug">
-              {{ result.slug }}
+            <div class="truncate" :title="linkName(result.slug)">
+              {{ linkName(result.slug) }}
             </div>
           </TableCell>
           <TableCell>

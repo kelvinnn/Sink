@@ -6,6 +6,7 @@ import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { z } from 'zod'
 import { MAX_URL_LENGTH, nanoid, SlugSchema } from '#shared/schemas/link'
+import { makeLinkKey } from '#shared/utils/link-key'
 
 const props = defineProps<{
   link: Partial<DashboardLink>
@@ -21,7 +22,9 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 const linksSearchStore = useDashboardLinksSearchStore()
+const linksStore = useDashboardLinksStore()
 const { origin: shortLinkOrigin } = useShortLinkBase() // Fork
+const { multi, linkAddress, linkDomain, domainParam } = useDomains() // Fork
 
 const slugValidator = SlugSchema
 const commentValidator = z.string().max(500).optional()
@@ -29,6 +32,9 @@ const commentValidator = z.string().max(500).optional()
 const generateSlug = nanoid()
 
 const defaultValues = createLinkFormInitialValues(props.link)
+// Fork: a new link starts on the domain the list is filtered to.
+if (!props.isEdit)
+  defaultValues.domain = domainParam(linksStore.domain)
 
 const form = useForm({
   defaultValues,
@@ -137,6 +143,9 @@ async function aiSlug() {
 
 const currentSlug = form.useStore(state => state.values.slug || '')
 const currentUrl = form.useStore(state => state.values.url || '')
+const currentDomain = form.useStore(state => state.values.domain)
+// Fork: the image upload is filed under the link's full name.
+const uploadSlug = computed(() => currentSlug.value.trim() ? makeLinkKey(currentDomain.value, currentSlug.value) : '')
 const duplicateLink = shallowRef<Awaited<ReturnType<typeof linksSearchStore.findDuplicateLink>>>()
 let duplicateRequestGeneration = 0
 
@@ -166,7 +175,12 @@ watch(currentUrl, (url) => {
   void findDuplicateLink(url, generation)
 }, { immediate: true })
 
-const shortDuplicateLink = computed(() => duplicateLink.value ? `${shortLinkOrigin.value}/${duplicateLink.value.slug}` : '')
+const shortDuplicateLink = computed(() => {
+  const slug = duplicateLink.value?.slug
+  if (!slug)
+    return ''
+  return multi.value ? linkAddress(slug).label : `${shortLinkOrigin.value}/${slug}`
+})
 
 const { previewMode } = useRuntimeConfig().public
 const isExpiredLink = computed(() => Boolean(
@@ -301,6 +315,27 @@ defineExpose({ initializeRandomSlug })
           </Field>
         </form.Field>
 
+        <!-- Fork: the domain of a new link; fixed once the link exists -->
+        <Field v-if="multi">
+          <FieldLabel :for="isEdit ? `${formId}-domain` : undefined">
+            {{ $t('dashboard.domain.label') }}
+          </FieldLabel>
+          <Input
+            v-if="isEdit"
+            :id="`${formId}-domain`"
+            :model-value="linkDomain(link.slug ?? '')"
+            disabled
+          />
+          <form.Field v-else v-slot="{ field }" name="domain">
+            <div class="flex">
+              <DashboardDomainSelect
+                :model-value="field.state.value"
+                @update:model-value="field.handleChange(domainParam($event))"
+              />
+            </div>
+          </form.Field>
+        </Field>
+
         <form.Field
           v-slot="{ field }"
           name="slug"
@@ -389,7 +424,7 @@ defineExpose({ initializeRandomSlug })
         :is-invalid="isInvalid"
         :get-aria-invalid="getAriaInvalid"
         :format-errors="formatErrors"
-        :current-slug="currentSlug"
+        :current-slug="uploadSlug"
       />
     </fieldset>
   </form>
