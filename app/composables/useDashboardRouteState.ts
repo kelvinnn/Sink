@@ -19,6 +19,7 @@ export function useDashboardAnalysisRouteState(options: { detail?: boolean } = {
   const route = useRoute()
   const router = useRouter()
   const store = useDashboardAnalysisStore()
+  const { domains, multi } = useDomains()
   const routePath = options.detail ? '/dashboard/link' : '/dashboard/analysis'
   let applyingRoute = false
 
@@ -27,6 +28,7 @@ export function useDashboardAnalysisRouteState(options: { detail?: boolean } = {
       datePreset: store.datePreset,
       dateRange: [store.dateRange.startAt, store.dateRange.endAt],
       slugs: filterSlugs(store.filters),
+      domain: store.filters.domain,
       view: store.viewMode,
       metric: store.heatmapMetric,
     }, {
@@ -42,7 +44,8 @@ export function useDashboardAnalysisRouteState(options: { detail?: boolean } = {
         return
 
       applyingRoute = true
-      store.applyRouteState(parseAnalysisQuery(query, !options.detail))
+      // Fork: with one domain there is no domain filter, so `?domain=` is dropped.
+      store.applyRouteState(parseAnalysisQuery(query, !options.detail, multi.value ? domains.value.map(item => item.domain) : []))
       applyingRoute = false
 
       const canonicalQuery = currentQuery()
@@ -76,6 +79,7 @@ export function useDashboardRealtimeRouteState() {
   const route = useRoute()
   const router = useRouter()
   const store = useDashboardRealtimeStore()
+  const { domains, multi } = useDomains()
   const routePath = '/dashboard/realtime'
   let applyingRoute = false
 
@@ -83,6 +87,7 @@ export function useDashboardRealtimeRouteState() {
     return serializeRealtimeQuery({
       window: store.timeName,
       slugs: filterSlugs(store.filters),
+      domain: store.filters.domain,
     })
   }
 
@@ -93,7 +98,7 @@ export function useDashboardRealtimeRouteState() {
         return
 
       applyingRoute = true
-      store.applyRouteState(parseRealtimeQuery(query))
+      store.applyRouteState(parseRealtimeQuery(query, multi.value ? domains.value.map(item => item.domain) : []))
       applyingRoute = false
 
       const canonicalQuery = currentQuery()

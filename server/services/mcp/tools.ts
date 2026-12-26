@@ -55,7 +55,7 @@ function defineTool<S extends StandardSchemaWithJSON>(tool: Omit<McpToolDefiniti
   return { ...tool, handler: (event, args) => tool.handler(event, args as StandardSchemaWithJSON.InferOutput<S>) }
 }
 
-const FILTER_NOTE = 'Every filter accepts a comma-separated list of values.'
+const FILTER_NOTE = 'Every filter accepts a comma-separated list of values, except `domain`, which takes one configured domain.'
 // Fork: several short-link domains, each with its own links.
 const DOMAIN_NOTE = 'A link on a domain other than the default one is addressed as `@<domain>/<slug>`; a plain slug always means the default domain. list_domains shows the configured domains.'
 

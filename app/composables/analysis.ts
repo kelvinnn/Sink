@@ -1,7 +1,7 @@
 import type { AnalysisQueryState, AnalysisView, DashboardSlugFilters, HeatmapMetric } from '@/utils/dashboard-query'
 import { ref } from 'vue'
 import { defineStore, useI18n } from '#imports'
-import { toSlugFilters } from '@/utils/dashboard-query'
+import { toSlugFilters, updateSlugFilters } from '@/utils/dashboard-query'
 import { computeDateRange } from '@/utils/time'
 
 export const useDashboardAnalysisStore = defineStore('dashboard-analysis', () => {
@@ -27,10 +27,7 @@ export const useDashboardAnalysisStore = defineStore('dashboard-analysis', () =>
   }
 
   function updateFilter(type: string, value: string) {
-    if (type !== 'slug')
-      return
-
-    filters.value = toSlugFilters(value)
+    filters.value = updateSlugFilters(filters.value, type, value)
   }
 
   function clearFilters() {
@@ -42,7 +39,7 @@ export const useDashboardAnalysisStore = defineStore('dashboard-analysis', () =>
     updateDateRange(state.datePreset
       ? computeDateRange(state.datePreset, locale.value)
       : state.dateRange ?? computeDateRange('last-7d', locale.value))
-    filters.value = toSlugFilters(state.slugs)
+    filters.value = toSlugFilters(state.slugs, state.domain)
     viewMode.value = state.view
     heatmapMetric.value = state.metric
   }

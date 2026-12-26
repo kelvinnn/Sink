@@ -9,6 +9,8 @@ export const FilterQuerySchema = z.object({
   endAt: z.coerce.number().int().safe().optional().describe('End of the window, unix seconds.'),
   url: z.string().optional(),
   slug: z.string().optional(),
+  // Fork: several short-link domains share one access log.
+  domain: z.string().optional().describe('Only visits to links of this configured domain.'),
   referer: z.string().optional(),
   country: z.string().optional(),
   region: z.string().optional(),

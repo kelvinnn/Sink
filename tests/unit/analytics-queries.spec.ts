@@ -12,6 +12,16 @@ import { compileAnalyticsQuery } from '../../server/utils/analytics-sql'
 vi.hoisted(() => {
   Object.assign(globalThis, {
     useRuntimeConfig: () => ({ dataset: 'sink', listQueryLimit: '500' }),
+    // Fork: stands in for server/utils/domains.ts with a default and one extra domain.
+    resolveDomainParam: (_event: unknown, value: string | undefined) => {
+      if (!value)
+        return undefined
+      if (value === 'links.example.com')
+        return null
+      if (value === 'go.example.org')
+        return value
+      throw new Error(`Unknown domain "${value}"`)
+    },
   })
 })
 
@@ -85,6 +95,33 @@ describe('analytics query builders', () => {
     const compiled = compileAnalyticsQuery(buildMetricsQuery(query, event))
 
     expect(compiled).toContain('group by name order by count desc limit 25')
+  })
+
+  it('limits a query to the default domain by excluding prefixed link names', () => {
+    expect(compileAnalyticsQuery(buildCountersQuery({ domain: 'links.example.com' }, event)))
+      .toContain('from sink where blob1 not like \'@%\'')
+  })
+
+  it('limits a query to another domain by its link name prefix', () => {
+    expect(compileAnalyticsQuery(buildCountersQuery({ domain: 'go.example.org' }, event)))
+      .toContain('from sink where blob1 like \'@go.example.org/%\'')
+  })
+
+  it('combines the domain with the other filters in every builder', () => {
+    const query = { slug: '@go.example.org/abc', domain: 'go.example.org' }
+    for (const compiled of [
+      compileAnalyticsQuery(buildCountersQuery(query, event)),
+      compileAnalyticsQuery(buildViewsQuery({ ...query, unit: 'day', clientTimezone: 'Etc/UTC' }, event)),
+      compileAnalyticsQuery(buildHeatmapQuery({ ...query, clientTimezone: 'Etc/UTC' }, event)),
+      compileAnalyticsQuery(buildMetricsQuery({ ...query, type: 'browser', limit: 25 }, event)),
+    ]) {
+      expect(compiled).toContain('where blob1 in (\'@go.example.org/abc\') and blob1 like \'@go.example.org/%\'')
+      expect(compiled).not.toContain('?')
+    }
+  })
+
+  it('refuses a domain that is not configured', () => {
+    expect(() => buildCountersQuery({ domain: 'other.example.net' }, event)).toThrow('Unknown domain')
   })
 
   it('builds filter-only queries without any parameters', () => {

@@ -42,6 +42,8 @@ export interface AnalysisQueryState {
   datePreset: AnalysisDatePreset | null
   dateRange?: [number, number]
   slugs: string[]
+  /** Fork: a configured domain name; absent = all domains. */
+  domain?: string
   view: AnalysisView
   metric: HeatmapMetric
 }
@@ -49,6 +51,8 @@ export interface AnalysisQueryState {
 export interface RealtimeQueryState {
   window: RealtimeWindow
   slugs: string[]
+  /** Fork: a configured domain name; absent = all domains. */
+  domain?: string
 }
 
 export interface LinksQueryState {
@@ -61,12 +65,33 @@ export interface LinksQueryState {
 
 export interface DashboardSlugFilters {
   slug?: string
+  /** Fork: a configured domain name; absent = all domains. Sent to the stats API as `domain`. */
+  domain?: string
 }
 
-export function toSlugFilters(value: string | string[]): DashboardSlugFilters {
+export function toSlugFilters(value: string | string[], domain?: string): DashboardSlugFilters {
   const values = Array.isArray(value) ? value : [value]
   const slugs = [...new Set(values.flatMap(item => item.split(',')).map(slug => slug.trim()).filter(Boolean))]
-  return slugs.length ? { slug: slugs.join(',') } : {}
+  return {
+    ...(slugs.length ? { slug: slugs.join(',') } : {}),
+    ...(domain ? { domain } : {}),
+  }
+}
+
+/**
+ * Fork: the stats filters after one of them changed. Picking another domain drops the selected
+ * links, which belong to the domain shown before. Returns the same object when nothing changed,
+ * so watchers do not reload.
+ */
+export function updateSlugFilters(filters: DashboardSlugFilters, type: string, value: string): DashboardSlugFilters {
+  let next: DashboardSlugFilters
+  if (type === 'slug')
+    next = toSlugFilters(value, filters.domain)
+  else if (type === 'domain')
+    next = value === (filters.domain ?? '') ? filters : toSlugFilters([], value)
+  else
+    return filters
+  return next.slug === filters.slug && next.domain === filters.domain ? filters : next
 }
 
 const DEFAULT_ANALYSIS_PRESET: AnalysisDatePreset = 'last-7d'
@@ -107,6 +132,11 @@ function unixTimestamp(value: DashboardQueryValue): number | undefined {
   return Number.isSafeInteger(timestamp) ? timestamp : undefined
 }
 
+function configuredDomain(value: DashboardQueryValue, domains: readonly string[]): string | undefined {
+  const domain = firstQueryValue(value)?.trim().toLowerCase()
+  return domain && domains.includes(domain) ? domain : undefined
+}
+
 function normalizeSlugs(values: string[]): string[] {
   return [...new Set(
     values
@@ -116,7 +146,7 @@ function normalizeSlugs(values: string[]): string[] {
   )].sort((a, b) => a.localeCompare(b))
 }
 
-export function parseAnalysisQuery(query: DashboardQuery, allowSlugs = true): AnalysisQueryState {
+export function parseAnalysisQuery(query: DashboardQuery, allowSlugs = true, domains: readonly string[] = []): AnalysisQueryState {
   const from = unixTimestamp(query.from)
   const to = unixTimestamp(query.to)
   const customRange = from !== undefined && to !== undefined && from <= to
@@ -132,6 +162,7 @@ export function parseAnalysisQuery(query: DashboardQuery, allowSlugs = true): An
     datePreset,
     dateRange: customRange,
     slugs: allowSlugs ? routeSlugs : [],
+    domain: allowSlugs ? configuredDomain(query.domain, domains) : undefined,
     view: enumValue(query.view, ANALYSIS_VIEWS) ?? 'trend',
     metric: enumValue(query.metric, HEATMAP_METRICS) ?? 'visits',
   }
@@ -156,6 +187,8 @@ export function serializeAnalysisQuery(
 
   if (options.allowSlugs !== false && state.slugs.length)
     query.slugs = normalizeSlugs(state.slugs)
+  if (options.allowSlugs !== false && state.domain)
+    query.domain = state.domain
   if (state.view !== 'trend')
     query.view = state.view
   if (state.view === 'heatmap' && state.metric !== 'visits')
@@ -163,11 +196,12 @@ export function serializeAnalysisQuery(
   return query
 }
 
-export function parseRealtimeQuery(query: DashboardQuery): RealtimeQueryState {
+export function parseRealtimeQuery(query: DashboardQuery, domains: readonly string[] = []): RealtimeQueryState {
   const routeSlugs = normalizeSlugs(queryValues(query.slugs))
   return {
     window: enumValue(query.window, REALTIME_WINDOWS) ?? DEFAULT_REALTIME_WINDOW,
     slugs: routeSlugs,
+    domain: configuredDomain(query.domain, domains),
   }
 }
 
@@ -177,17 +211,18 @@ export function serializeRealtimeQuery(state: RealtimeQueryState): DashboardQuer
     query.window = state.window
   if (state.slugs.length)
     query.slugs = normalizeSlugs(state.slugs)
+  if (state.domain)
+    query.domain = state.domain
   return query
 }
 
 export function parseLinksQuery(query: DashboardQuery, domains: readonly string[] = []): LinksQueryState {
-  const domain = firstQueryValue(query.domain)?.trim().toLowerCase()
   const tag = firstQueryValue(query.tag)?.trim().toLowerCase()
   return {
     status: enumValue(query.status, LINK_STATUSES) ?? DEFAULT_LINK_STATUS,
     sort: enumValue(query.sort, LINK_SORTS) ?? DEFAULT_LINK_SORT,
     tag: tag && tag.length <= 32 ? tag : undefined,
-    domain: domain && domains.includes(domain) ? domain : undefined,
+    domain: configuredDomain(query.domain, domains),
   }
 }
 

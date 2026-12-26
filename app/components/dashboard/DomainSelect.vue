@@ -5,9 +5,12 @@ const props = withDefaults(defineProps<{
   /** Offer "All domains" (the model is then `undefined`). */
   allowAll?: boolean
   disabled?: boolean
+  /** As wide as its text instead of a fixed width, for the page header. */
+  compact?: boolean
 }>(), {
   allowAll: false,
   disabled: false,
+  compact: false,
 })
 
 /** Domain name; `undefined` means all domains (with `allowAll`) or the default domain. */
@@ -25,10 +28,9 @@ function select(value: unknown) {
 <template>
   <Select v-if="multi" :model-value="selected" :disabled="disabled" @update:model-value="select">
     <SelectTrigger
-      class="
-        min-w-0 flex-1
+      class="min-w-0 flex-1" :class="compact ? `sm:max-w-48 sm:flex-none` : `
         md:w-48 md:flex-none
-      "
+      `"
       :aria-label="$t('dashboard.domain.label')"
     >
       <SelectValue :placeholder="$t('dashboard.domain.label')" />

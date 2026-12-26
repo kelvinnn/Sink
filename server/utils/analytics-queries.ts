@@ -5,6 +5,8 @@ import type { BlobsMap, DoublesMap } from './access-log'
 import { sql } from 'kysely'
 import { z } from 'zod'
 import { FilterQuerySchema, QuerySchema } from '#shared/schemas/query'
+// Relative on purpose: unit tests load this file without the `#shared` alias.
+import { LINK_KEY_PREFIX } from '../../shared/utils/link-key'
 import { blobsMap, doublesMap, logsMap } from './access-log'
 import { createAnalyticsQuery } from './analytics-sql'
 import { buildAnalyticsFilter } from './query-filter'
@@ -55,6 +57,26 @@ function weightedReferers(column: string): RawBuilder<number> {
   return sql<number>`ROUND((COUNT(DISTINCT ${reference}) - MAX(if(${reference} = ${sql.lit('')}, ${sql.lit(1)}, ${sql.lit(0)}))) * SUM(_sample_interval) / COUNT())`
 }
 
+/**
+ * Fork: the `domain` filter. The access log stores a link's key in the slug column, and a key
+ * says which domain the link is on (`@<domain>/<slug>`, or a plain slug on the default domain;
+ * see shared/utils/link-key.ts), so a domain is a prefix test on that column. The name is
+ * checked against the configured domains first, so the pattern never holds a wildcard.
+ */
+function domainFilter(query: FilterQuery, event: H3Event): RawBuilder<boolean> | undefined {
+  if (!query.domain)
+    return
+
+  const domain = resolveDomainParam(event, query.domain)
+  if (domain === undefined)
+    return
+
+  const column = sql.ref(logsMap.slug!)
+  return domain === null
+    ? sql<boolean>`${column} not like ${sql.lit(`${LINK_KEY_PREFIX}%`)}`
+    : sql<boolean>`${column} like ${sql.lit(`${LINK_KEY_PREFIX}${domain}/%`)}`
+}
+
 /** The dataset query every analytics endpoint starts from, with the shared filters applied. */
 function filteredQuery(query: FilterQuery, event: H3Event) {
   // buildAnalyticsFilter types its argument as the paginated Query for
@@ -62,7 +84,9 @@ function filteredQuery(query: FilterQuery, event: H3Event) {
   const filter = buildAnalyticsFilter({ ...query, limit: 0 })
   const { dataset } = useRuntimeConfig(event)
   const analyticsQuery = createAnalyticsQuery(dataset)
-  return filter ? analyticsQuery.where(filter) : analyticsQuery
+  const filtered = filter ? analyticsQuery.where(filter) : analyticsQuery
+  const domain = domainFilter(query, event)
+  return domain ? filtered.where(domain) : filtered
 }
 
 export function buildCountersQuery(query: FilterQuery, event: H3Event) {

@@ -87,6 +87,8 @@ async function getLinks(query: string) {
       query: {
         q: normalizedQuery,
         limit: 50,
+        // Fork: with a domain picked, only that domain's links are offered.
+        domain: props.filters?.domain,
       },
     })
     if (!controller.signal.aborted && generation === requestGeneration)

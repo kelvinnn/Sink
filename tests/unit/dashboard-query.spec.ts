@@ -8,6 +8,8 @@ import {
   serializeAnalysisQuery,
   serializeLinksQuery,
   serializeRealtimeQuery,
+  toSlugFilters,
+  updateSlugFilters,
 } from '../../app/utils/dashboard-query'
 
 describe('analysis dashboard query', () => {
@@ -216,5 +218,56 @@ describe('dashboard query comparison', () => {
   it('detects valueless and partially valueless query fields', () => {
     expect(isSameDashboardQuery({ unknown: null }, {})).toBe(false)
     expect(isSameDashboardQuery({ slugs: ['alpha', null] }, { slugs: ['alpha'] })).toBe(false)
+  })
+})
+
+// Fork: the domain filter of the Analysis and Realtime pages.
+describe('stats domain filter', () => {
+  const domains = ['links.example.com', 'go.example.org']
+
+  it('keeps a configured domain in the analysis query and drops any other', () => {
+    expect(parseAnalysisQuery({ domain: 'GO.example.org' }, true, domains).domain).toBe('go.example.org')
+    expect(parseAnalysisQuery({ domain: 'other.example.net' }, true, domains).domain).toBeUndefined()
+    expect(parseAnalysisQuery({ domain: 'go.example.org' }).domain).toBeUndefined()
+    expect(serializeAnalysisQuery({ datePreset: 'last-7d', slugs: [], domain: 'go.example.org', view: 'trend', metric: 'visits' }))
+      .toEqual({ domain: 'go.example.org' })
+  })
+
+  it('has no domain on the link detail page', () => {
+    expect(parseAnalysisQuery({ domain: 'go.example.org' }, false, domains).domain).toBeUndefined()
+    expect(serializeAnalysisQuery(
+      { datePreset: 'last-7d', slugs: [], domain: 'go.example.org', view: 'trend', metric: 'visits' },
+      { slug: 'detail', allowSlugs: false },
+    )).toEqual({ slug: 'detail' })
+  })
+
+  it('keeps a configured domain in the realtime query', () => {
+    expect(parseRealtimeQuery({ domain: 'go.example.org', slugs: '@go.example.org/sale' }, domains))
+      .toEqual({ window: 'last-1h', slugs: ['@go.example.org/sale'], domain: 'go.example.org' })
+    expect(parseRealtimeQuery({ domain: 'go.example.org' }).domain).toBeUndefined()
+    expect(serializeRealtimeQuery({ window: 'last-1h', slugs: [], domain: 'go.example.org' })).toEqual({ domain: 'go.example.org' })
+  })
+
+  it('builds the filters sent to the stats API', () => {
+    expect(toSlugFilters(['b', 'a,b'])).toEqual({ slug: 'b,a' })
+    expect(toSlugFilters([], 'go.example.org')).toEqual({ domain: 'go.example.org' })
+    expect(toSlugFilters('a', 'go.example.org')).toEqual({ slug: 'a', domain: 'go.example.org' })
+  })
+
+  it('keeps the domain when links change and drops the links when the domain changes', () => {
+    const start = { slug: 'a', domain: 'go.example.org' }
+    expect(updateSlugFilters(start, 'slug', 'a,b')).toEqual({ slug: 'a,b', domain: 'go.example.org' })
+    expect(updateSlugFilters(start, 'slug', '')).toEqual({ domain: 'go.example.org' })
+    expect(updateSlugFilters(start, 'domain', 'links.example.com')).toEqual({ domain: 'links.example.com' })
+    expect(updateSlugFilters(start, 'domain', '')).toEqual({})
+  })
+
+  it('returns the same object when nothing changed', () => {
+    const start = { slug: 'a', domain: 'go.example.org' }
+    expect(updateSlugFilters(start, 'slug', 'a')).toBe(start)
+    expect(updateSlugFilters(start, 'domain', 'go.example.org')).toBe(start)
+    expect(updateSlugFilters(start, 'country', 'SG')).toBe(start)
+    const empty = {}
+    expect(updateSlugFilters(empty, 'domain', '')).toBe(empty)
   })
 })

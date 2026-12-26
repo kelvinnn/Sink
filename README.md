@@ -98,7 +98,7 @@ Set `NUXT_ADMIN_HOST` (for example `admin.example.com`, behind Cloudflare Access
 Set `NUXT_DOMAINS` and one instance serves more than one short domain, for example one per brand. Each domain has its own set of links, so `example.com/menu` and `go.example.org/menu` can be different links, and a link never opens on a domain it does not belong to.
 
 - Per domain: home page, unknown-link page, GTM container (or none), QR style and links page. An extra domain inherits nothing from the first one
-- Choose the domain when creating a link; links are shown, copied and QR-encoded with their own domain; the Links and Clicks pages filter by domain
+- Choose the domain when creating a link; links are shown, copied and QR-encoded with their own domain; the Links, Clicks, Analysis and Realtime pages filter by domain
 - The API, MCP tools, import / export, activity log, restore and locks all address a link on another domain as `@<domain>/<slug>`; a plain slug always means the default domain
 - The click log records which hostname each click arrived on
 - Existing links and printed QR codes are untouched: links on the first domain keep their plain slugs, and with `NUXT_DOMAINS` empty nothing changes

@@ -611,6 +611,29 @@ describe('click log API with domains', () => {
   })
 })
 
+describe('stats API with domains', () => {
+  beforeEach(configure)
+
+  const endpoints = [
+    '/api/stats/counters?',
+    '/api/stats/views?unit=day&',
+    '/api/stats/metrics?type=browser&',
+    '/api/stats/heatmap?',
+    '/api/stats/export?',
+    '/api/logs/events?',
+    '/api/logs/locations?',
+  ]
+
+  it.each(endpoints)('%s accepts each configured domain', async (endpoint) => {
+    for (const domain of [MAIN, EXTRA])
+      expect((await fetchWithAuth(`${endpoint}domain=${domain}`)).status).toBe(200)
+  })
+
+  it.each(endpoints)('%s answers 400 for an unknown domain', async (endpoint) => {
+    expect((await fetchWithAuth(`${endpoint}domain=${OTHER}`)).status).toBe(400)
+  })
+})
+
 describe('mcp with domains', () => {
   interface ToolResult { isError?: boolean, content: { text: string }[], structuredContent: any }
 
