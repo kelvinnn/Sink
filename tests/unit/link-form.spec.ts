@@ -148,3 +148,30 @@ describe('link form submit payload', () => {
     expect(normalizeLinkFormSubmitPayload(formValues(), false).expiration).toBeUndefined()
   })
 })
+
+describe('link form domains', () => {
+  it('splits a full link name into the slug and its domain', () => {
+    expect(createLinkFormInitialValues({ slug: '@go.example.org/sale' }))
+      .toMatchObject({ slug: 'sale', domain: 'go.example.org' })
+    expect(createLinkFormInitialValues({ slug: 'sale' })).toMatchObject({ slug: 'sale', domain: undefined })
+  })
+
+  it('submits the unchanged full name when editing, without a domain field', () => {
+    for (const slug of ['sale', '@go.example.org/sale', '@go.example.org/docs/sale']) {
+      const payload = normalizeLinkFormSubmitPayload(createLinkFormInitialValues({ slug }), true)
+
+      expect(payload.slug).toBe(slug)
+      expect(payload.domain).toBeUndefined()
+    }
+  })
+
+  it('sends the chosen domain apart from the slug when creating', () => {
+    const values = { ...createLinkFormInitialValues({}), slug: 'sale' }
+
+    expect(normalizeLinkFormSubmitPayload({ ...values, domain: 'go.example.org' }, false))
+      .toMatchObject({ slug: 'sale', domain: 'go.example.org' })
+    expect(JSON.parse(JSON.stringify(normalizeLinkFormSubmitPayload(values, false))))
+      .not
+      .toHaveProperty('domain')
+  })
+})

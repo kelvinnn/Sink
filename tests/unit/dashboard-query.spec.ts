@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   isSameDashboardQuery,
   parseAnalysisQuery,
+  parseDashboardSlug,
   parseLinksQuery,
   parseRealtimeQuery,
   serializeAnalysisQuery,
@@ -164,6 +165,39 @@ describe('links dashboard query', () => {
     const state = parseLinksQuery({ status: 'expired', sort: 'az', tag: '  Product  ' })
     expect(state).toEqual({ status: 'expired', sort: 'az', tag: 'product' })
     expect(serializeLinksQuery(state)).toEqual({ status: 'expired', sort: 'az', tag: 'product' })
+  })
+})
+
+describe('full link names', () => {
+  it('accepts a link on another domain as a detail slug', () => {
+    expect(parseDashboardSlug('@go.example.org/sale')).toBe('@go.example.org/sale')
+    expect(parseDashboardSlug('docs/menu.pdf')).toBe('docs/menu.pdf')
+    expect(parseDashboardSlug('@go.example.org/')).toBeUndefined()
+    expect(parseDashboardSlug('@/sale')).toBeUndefined()
+  })
+
+  it('keeps full names in analysis and realtime slug filters', () => {
+    const slugs = ['@go.example.org/sale', 'sale']
+
+    expect(parseAnalysisQuery({ slugs }).slugs).toEqual(slugs)
+    expect(parseRealtimeQuery({ slugs: slugs.join(',') }).slugs).toEqual(slugs)
+    expect(serializeRealtimeQuery({ window: 'last-1h', slugs })).toEqual({ slugs })
+  })
+})
+
+describe('links domain filter', () => {
+  const domains = ['example.com', 'go.example.org']
+
+  it('keeps a configured domain, the default one included', () => {
+    expect(parseLinksQuery({ domain: 'GO.example.org' }, domains).domain).toBe('go.example.org')
+    expect(parseLinksQuery({ domain: 'example.com' }, domains).domain).toBe('example.com')
+    expect(serializeLinksQuery({ status: 'active', sort: 'newest', domain: 'go.example.org' }))
+      .toEqual({ domain: 'go.example.org' })
+  })
+
+  it('ignores a domain that is not configured', () => {
+    expect(parseLinksQuery({ domain: 'other.example.net' }, domains).domain).toBeUndefined()
+    expect(parseLinksQuery({ domain: 'go.example.org' }).domain).toBeUndefined()
   })
 })
 
